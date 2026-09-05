@@ -98,7 +98,7 @@
 
 所有数据只存储在 `Documents/Snote/` 目录这一个地方，无内置示例数据：
 
-- **极轻量** — App 体积不受内容数量影响，伴生冗余启动即清理
+- **极轻量** — App 体积不受内容数量影响；编辑产生的冗余伴生文件，启动时自动清理
 - **删了就是删了** — App 内数据与该文件夹严格同步：删除整个 `Snote` 文件夹（或其中的数据文件），App 内对应数据即清空；App 不在别处保留任何副本
 - **卸载不丢失** — 删除 App 后数据文件保留在公共文档目录，重新安装并授予权限后自动恢复。备份 / 迁移只需用文件管理器复制整个 `Snote` 文件夹
 - **隐私安全** — 无网络权限，所有数据全程存储于本地
@@ -125,7 +125,7 @@
 ## 🚀 使用方式
 
 ### 直接下载安装（推荐）
-前往 [Releases 页面](https://github.com/XxuCyprus/Snote/releases) 下载最新 APK。
+前往 [Releases 页面](https://github.com/XxuCyprus/Snote/releases/latest) 下载最新 APK。
 
 ### 从源码构建
 ```bash
@@ -169,7 +169,7 @@ Snote/
 │   └── src/main/java/me/minetsh/imaging/
 │       ├── core/                  # 核心编辑逻辑（涂鸦/贴纸/裁切/动画）
 │       └── view/                  # 自定义 View 组件
-├── assets/                       # 杂项资源
+├── assets/                       # 应用截图 / 赞赏码 / 社交预览图
 ├── .github/                      # Issue 模板 / 赞助配置
 ├── gradle/                       # Gradle Wrapper
 ├── build.gradle.kts
