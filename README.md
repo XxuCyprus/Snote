@@ -12,66 +12,125 @@
 
 > 一款简约而不简单的学习笔记应用，集笔记管理、待办追踪、专注统计与倒数日于一体。支持文字、图片、视频、音频及文件等多元内容类型，提供章节分级管理与图片涂鸦编辑，以结构化电子书的形式呈现知识体系，为学习者打造沉浸、高效的阅读与记录体验。
 
-## 📸 界面预览
-
 <p align="center">
-  <img src="assets/screenshots/01-main.jpg" width="47%" alt="主页仪表盘">
-  <img src="assets/screenshots/02-notebooks.jpg" width="47%" alt="我的笔记">
-  <br>
-  <img src="assets/screenshots/03-reader.jpg" width="47%" alt="阅读页">
-  <img src="assets/screenshots/04-outline.jpg" width="47%" alt="章节目录抽屉">
-  <br>
-  <img src="assets/screenshots/05-search.jpg" width="47%" alt="全局搜索">
-  <img src="assets/screenshots/06-todo-center.jpg" width="47%" alt="待办中心">
-  <br>
-  <img src="assets/screenshots/07-todo-content.jpg" width="47%" alt="待办内容">
-  <img src="assets/screenshots/08-stats.jpg" width="47%" alt="专注统计">
-  <br>
-  <img src="assets/screenshots/09-countdown.jpg" width="47%" alt="倒数日">
-  <img src="assets/screenshots/10-settings.jpg" width="47%" alt="设置">
+  <img src="assets/screenshots/01-main.jpg" width="46%" alt="主页仪表盘">
+  <img src="assets/screenshots/03-reader.jpg" width="46%" alt="阅读页">
 </p>
 
 ---
 
 ## ✨ 核心特点
 
-### 📚 我的笔记
+### 📚 我的笔记 —— 像编一本书一样做笔记
+
+<table>
+<tr>
+<td width="52%" valign="top">
+
 - **五种内容类型** — 文字 / 图片 / 视频 / 音频 / 文件（Word、PDF、Excel）
-- **多级章节** — 笔记本 → 章 → 节 → 小节，最多 6 层嵌套
-- **图片涂鸦编辑** — 内置手绘涂鸦、文字标注、裁切旋转，支持撤销与重做
-- **应用内录音** — 麦克风录制音频，内置播放条实时显示播放进度
-- **文件导入** — 支持 Word、PDF、Excel 导入，通过系统应用打开查看
-- **内容重命名** — 视频、音频、文件支持自定义命名
-- **星标过滤** — 标记重点内容，一键筛选
-- **全文本搜索** — 三类匹配：标题匹配（笔记本名 / 章节名）、内容匹配（文字内容）、文件名匹配（视频 / 音频 / 文件名称），支持按匹配类型筛选
+- **多级章节** — 笔记本 → 章 → 节 → 小节，最多 6 层嵌套，像装订一本电子书
+- **图片涂鸦编辑** — 手绘涂鸦、文字标注、裁切旋转，支持撤销与重做
+- **应用内录音** — 麦克风录制音频，播放条实时显示进度
+- **文件导入与重命名** — Word / PDF / Excel 导入查看，音视频文件自定义命名
+- **星标重点** — 标记章节与内容，一键筛选
+
+</td>
+<td width="48%" align="center"><img src="assets/screenshots/02-notebooks.jpg" width="100%" alt="我的笔记"></td>
+</tr>
+</table>
+
+### 📖 沉浸阅读 · 🔍 全文搜索
+
+<table>
+<tr>
+<td width="48%" align="center"><img src="assets/screenshots/04-outline.jpg" width="100%" alt="章节目录抽屉"></td>
+<td width="52%" valign="top">
+
+- **侧滑目录** — 左侧抽屉式多级章节大纲，翻页找节不再滚动
+- **阅读记忆** — 再次打开自动跳转到上次阅读的位置
+- **图片预览** — 双指缩放与拖拽查看
+- **星标筛选** — 目录里一键过滤已标记章节
+
+</td>
+</tr>
+<tr>
+<td width="52%" valign="top">
+
+- **全文本搜索** — 标题匹配（笔记本名 / 章节名）、内容匹配（文字内容）、文件名匹配（视频 / 音频 / 文件名称）
+- **按类型筛选** — 三类匹配多选过滤，结果带上下文与所在路径
+- **点击即达** — 搜索结果直接跳进对应章节
+
+</td>
+<td width="48%" align="center"><img src="assets/screenshots/05-search.jpg" width="100%" alt="全局搜索"></td>
+</tr>
+</table>
 
 ### ✅ 待办中心
-- **双区管理** — 未完成 / 已完成分区，支持复选框完成确认与撤销，数据跨区迁移完整保留
-- **全类型内容** — 与笔记模块一致，支持文字、图片、视频、音频、文件
-- **图片涂鸦编辑** — 与笔记模块相同的编辑体验，编辑历史在未完成与已完成间自由切换不丢失
+
+<table>
+<tr>
+<td width="52%" valign="top">
+
+- **双区管理** — 未完成 / 已完成分区，复选框完成确认与撤销，数据跨区迁移完整保留
+- **全类型待办** — 与笔记模块一致：文字、图片、视频、音频、文件都能挂上待办
+- **涂鸦不丢** — 与笔记模块相同的图片编辑体验，编辑历史在两个分区间自由切换不丢失
+
+</td>
+<td width="48%" align="center"><img src="assets/screenshots/06-todo-center.jpg" width="100%" alt="待办中心"></td>
+</tr>
+</table>
+
+<p align="center">
+  <img src="assets/screenshots/07-todo-content.jpg" width="52%" alt="待办内容">
+</p>
+<p align="center"><i>一条待办也能挂图片、录音、文件 —— 和笔记一样丰富</i></p>
 
 ### 📊 专注统计
-- **扇形图** — 当日学习时长可视化展示，Top3 科目 + 其他分组
+
+<table>
+<tr>
+<td width="52%" valign="top">
+
 - **自动计时** — 进入阅读页自动开始计时，切到后台自动暂停
-- **日期切换** — 查看任意日期的学习统计
+- **扇形图展示** — 当日学习时长按科目可视化，Top3 科目 + 其他分组
+- **日期切换** — 左右翻页查看任意一天的学习统计
+
+</td>
+<td width="48%" align="center"><img src="assets/screenshots/08-stats.jpg" width="100%" alt="专注统计"></td>
+</tr>
+</table>
 
 ### ⏳ 倒数日
+
+<table>
+<tr>
+<td width="48%" align="center"><img src="assets/screenshots/09-countdown.jpg" width="100%" alt="倒数日"></td>
+<td width="52%" valign="top">
+
 - **两列网格** — 倒计时卡片一目了然
-- **动态配色** — 数字颜色按剩余天数自动变化，紧急程度一目了然
+- **动态配色** — 数字颜色按剩余天数自动变化，紧急程度一眼可见
 - **日期选择** — 点击 FAB 添加，日历选择目标日期
 - **编辑管理** — 点击卡片可修改名称 / 日期，内设删除按钮
 
----
+</td>
+</tr>
+</table>
 
 ### 🎨 界面与体验
+
+<table>
+<tr>
+<td width="52%" valign="top">
+
 - **全局统一动效** — 页面转场、弹窗、按压反馈全部采用一致的弹簧（非线性）动画：弹窗从触发的按钮放大进入，页面切换带方向感视差，点击处处有回弹
-- **三套主题配色** — 清砚静蓝 / 书卷桃粉 / 笺页雾紫，设置页可随时切换，即时生效，完整适配深色模式
-- **首页励志语录** — 随机展示，离开首页时无感预换，每次回来都有新鲜感
-- **首页仪表盘** — 四模块卡片入口，主题色装饰条 + 弹性入场动画
-- **阅读记忆** — 再次打开笔记本自动跳转到上次阅读位置
-- **侧滑目录** — 左侧抽屉式章节大纲，快速切换
-- **图片预览** — 图片支持双指缩放与拖拽查看
+- **三套主题配色** — 清砚静蓝 / 书卷桃粉 / 笺页雾紫，设置页随时切换、即时生效，完整适配深色模式
+- **首页仪表盘** — 四模块卡片入口 + 随机励志语录，离开首页时无感预换
 - **权限门控** — 未授予文件权限时显示引导页
+
+</td>
+<td width="48%" align="center"><img src="assets/screenshots/10-settings.jpg" width="100%" alt="设置"></td>
+</tr>
+</table>
 
 ---
 
