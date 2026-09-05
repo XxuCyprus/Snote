@@ -4,6 +4,7 @@
   <img src="https://img.shields.io/badge/Android-11%2B-green" alt="minSdk">
   <img src="https://img.shields.io/badge/Compose-Material%203-purple" alt="Compose">
   <img src="https://img.shields.io/badge/Kotlin-2.1.20-red" alt="Kotlin">
+  <img src="https://img.shields.io/github/v/release/XxuCyprus/Snote" alt="Release">
   <br>
   <img src="https://img.shields.io/github/stars/XxuCyprus/Snote?style=social" alt="stars">
   <img src="https://img.shields.io/github/watchers/XxuCyprus/Snote?style=social" alt="watchers">
