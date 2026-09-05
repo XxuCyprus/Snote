@@ -12,6 +12,25 @@
 
 > 一款简约而不简单的学习笔记应用，集笔记管理、待办追踪、专注统计与倒数日于一体。支持文字、图片、视频、音频及文件等多元内容类型，提供章节分级管理与图片涂鸦编辑，以结构化电子书的形式呈现知识体系，为学习者打造沉浸、高效的阅读与记录体验。
 
+## 📸 界面预览
+
+<p align="center">
+  <img src="assets/screenshots/01-main.jpg" width="47%" alt="主页仪表盘">
+  <img src="assets/screenshots/02-notebooks.jpg" width="47%" alt="我的笔记">
+  <br>
+  <img src="assets/screenshots/03-reader.jpg" width="47%" alt="阅读页">
+  <img src="assets/screenshots/04-outline.jpg" width="47%" alt="章节目录抽屉">
+  <br>
+  <img src="assets/screenshots/05-search.jpg" width="47%" alt="全局搜索">
+  <img src="assets/screenshots/06-todo-center.jpg" width="47%" alt="待办中心">
+  <br>
+  <img src="assets/screenshots/07-todo-content.jpg" width="47%" alt="待办内容">
+  <img src="assets/screenshots/08-stats.jpg" width="47%" alt="专注统计">
+  <br>
+  <img src="assets/screenshots/09-countdown.jpg" width="47%" alt="倒数日">
+  <img src="assets/screenshots/10-settings.jpg" width="47%" alt="设置">
+</p>
+
 ---
 
 ## ✨ 核心特点
