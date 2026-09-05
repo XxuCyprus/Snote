@@ -26,11 +26,9 @@ class StudyTimeRepository @Inject constructor(
     private val dataDir: File get() = appDataManager.dataDir
     private val recordFile: File get() = File(dataDir, "snote_study_time.json")
 
-    init {
-        kotlinx.coroutines.runBlocking {
-            loadRecords()
-        }
-    }
+    // 注意：不做启动时阻塞加载（runBlocking 会卡主线程）。
+    // ReaderViewModel/FocusStatsViewModel/MainViewModel 都在协程里显式调用 loadRecords()，
+    // 且必须先加载再 addDuration，否则内存空列表会覆盖磁盘上的历史记录 —— 这一点不能删调用。
 
     private suspend fun ensureDataDir() {
         val dir = dataDir

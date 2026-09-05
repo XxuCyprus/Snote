@@ -1,8 +1,6 @@
 package com.snote.app.ui.screen.reader
 
 import android.content.Context
-import android.graphics.Bitmap
-import android.graphics.BitmapFactory
 import android.graphics.drawable.GradientDrawable
 import android.media.MediaPlayer
 import android.os.Handler
@@ -11,7 +9,9 @@ import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
 import android.widget.*
+import androidx.core.graphics.ColorUtils
 import androidx.recyclerview.widget.RecyclerView
+import coil.load
 import com.snote.app.R
 import com.snote.app.data.model.ContentItem
 import com.snote.app.data.model.ContentType
@@ -44,25 +44,16 @@ class ContentItemAdapter(
     companion object {
         private const val TYPE_HEADER = 0
         private const val TYPE_ITEM = 1
-
-        /**
-         * 按最大边长降采样解码，避免整页大图全分辨率解码导致 OOM
-         */
-        fun decodeScaled(path: String, maxDim: Int = 2048): Bitmap? {
-            val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-            BitmapFactory.decodeFile(path, bounds)
-            if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return null
-            var sample = 1
-            while (bounds.outWidth / (sample * 2) >= maxDim || bounds.outHeight / (sample * 2) >= maxDim) {
-                sample *= 2
-            }
-            val opts = BitmapFactory.Options().apply {
-                inSampleSize = sample
-                inPreferredConfig = Bitmap.Config.ARGB_8888
-            }
-            return BitmapFactory.decodeFile(path, opts)
-        }
     }
+
+    /**
+     * 星标卡片高亮底色：浅色主题沿用原米黄高亮；深色主题下浅米底会
+     * 和浅色文字（onSurface）失去对比，改用深棕暖色保持"高亮"语义。
+     * 以 surfaceColor 的明暗判断当前主题，无需改动构造函数。
+     */
+    private val markedCardBackground: Int =
+        if (ColorUtils.calculateLuminance(surfaceColor) < 0.5f) 0xFF3E332A.toInt()
+        else android.graphics.Color.parseColor("#FFFFF8E1")
 
     var headerTitle: String = ""
         set(value) { field = value; notifyItemChanged(0) }
@@ -226,7 +217,7 @@ class ContentItemAdapter(
 
             // 暗色主题下卡片底色/文字色跟随主题
             cardRoot.setBackgroundColor(
-                if (item.isMarked) android.graphics.Color.parseColor("#FFFFF8E1") else surfaceColor
+                if (item.isMarked) markedCardBackground else surfaceColor
             )
             tvText.setTextColor(onSurfaceColor)
             tvVideoName.setTextColor(onSurfaceColor)
@@ -265,12 +256,9 @@ class ContentItemAdapter(
                 ContentType.IMAGE -> {
                     imgContent.visibility = View.VISIBLE
                     val path = getAbsolutePath(item.content)
-                    try {
-                        val bmp = decodeScaled(path)
-                        if (bmp != null) imgContent.setImageBitmap(bmp)
-                        else imgContent.setImageResource(android.R.drawable.ic_menu_report_image)
-                    } catch (e: Exception) {
-                        imgContent.setImageResource(android.R.drawable.ic_menu_report_image)
+                    // Coil 异步加载：主线程不再同步解码大图，自带内存缓存与视图回收取消
+                    imgContent.load(File(path)) {
+                        error(android.R.drawable.ic_menu_report_image)
                     }
                     imgContent.setOnClickListener { onImageClick(path) }
                     btnEdit.visibility = View.VISIBLE

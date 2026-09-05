@@ -33,11 +33,8 @@ class TodoRepository @Inject constructor(
     private val dataDir: File get() = appDataManager.dataDir
     private val todoFile: File get() = File(dataDir, "snote_todos.json")
 
-    init {
-        kotlinx.coroutines.runBlocking {
-            loadTodos()
-        }
-    }
+    // 注意：不做启动时阻塞加载（runBlocking 会卡主线程），
+    // 所有读取方（Main/TodoCenter/TodoContent ViewModel）在协程里显式调用 loadTodos()
 
     private suspend fun ensureDataDir() {
         val dir = dataDir
@@ -45,6 +42,12 @@ class TodoRepository @Inject constructor(
     }
 
     fun getDataDirPath(): String = appDataManager.getDataDirPath()
+
+    // 孤儿清理只在进程启动后的首次加载执行一次。
+    // 页面停留期间磁盘上可能存在"尚未登记"的临时文件（录音中/刚编辑完还没写完
+    // 伴生 JSON 的图片），运行中反复清理会把它们误当孤儿删掉，所以绝不能在
+    // 每次回前台时都清理 —— 启动时进程内不存在任何临时文件，此时清理才安全。
+    private var hasCleanedOrphansThisSession = false
 
     suspend fun loadTodos() = withContext(Dispatchers.IO) {
         mutex.withLock {
@@ -59,8 +62,11 @@ class TodoRepository @Inject constructor(
             } else {
                 TodoBoard()
             }
-            // 启动时清理孤儿文件（旧编辑版、伴生文件等）
-            cleanOrphanFiles()
+            // 启动时清理孤儿文件（旧编辑版、伴生文件等），本会话内不再重复执行
+            if (!hasCleanedOrphansThisSession) {
+                hasCleanedOrphansThisSession = true
+                cleanOrphanFiles()
+            }
         }
     }
 
@@ -91,8 +97,11 @@ class TodoRepository @Inject constructor(
         for (subDir in listOf("images", "audio", "videos", "files")) {
             val dir = File(dataDir, "todos/$subDir")
             if (!dir.exists() || !dir.isDirectory) continue
+            // 双保险：跳过 5 分钟内新出现的文件，杜绝任何时机误删录音/编辑临时文件
+            val recentDeadline = System.currentTimeMillis() - 5 * 60_000L
             dir.listFiles()?.forEach { file ->
                 if (!file.isFile) return@forEach
+                if (file.lastModified() > recentDeadline) return@forEach
                 val name = file.name
                 // 保护层1：直接引用的文件
                 if ("todos/$subDir/$name" in referencedPaths) return@forEach
@@ -131,7 +140,9 @@ class TodoRepository @Inject constructor(
         }
     }
 
-    suspend fun addImageContent(section: String, uri: android.net.Uri): ContentItem? = withContext(Dispatchers.IO) {
+    // 新增类方法总是加入"未完成"区（完成区没有新增入口，标记完成走 markItemDone）
+
+    suspend fun addImageContent(uri: android.net.Uri): ContentItem? = withContext(Dispatchers.IO) {
         mutex.withLock {
             val relativePath = fileManager.copyFileToNotebook(context, uri, dataDir, "todos", "IMAGE")
                 ?: return@withLock null
@@ -142,7 +153,7 @@ class TodoRepository @Inject constructor(
         }
     }
 
-    suspend fun addVideoContent(section: String, uri: android.net.Uri): ContentItem? = withContext(Dispatchers.IO) {
+    suspend fun addVideoContent(uri: android.net.Uri): ContentItem? = withContext(Dispatchers.IO) {
         mutex.withLock {
             val relativePath = fileManager.copyFileToNotebook(context, uri, dataDir, "todos", "VIDEO")
                 ?: return@withLock null
@@ -153,7 +164,7 @@ class TodoRepository @Inject constructor(
         }
     }
 
-    suspend fun addAudioContent(section: String, uri: android.net.Uri): ContentItem? = withContext(Dispatchers.IO) {
+    suspend fun addAudioContent(uri: android.net.Uri): ContentItem? = withContext(Dispatchers.IO) {
         mutex.withLock {
             val relativePath = fileManager.copyFileToNotebook(context, uri, dataDir, "todos", "AUDIO")
                 ?: return@withLock null
@@ -164,7 +175,7 @@ class TodoRepository @Inject constructor(
         }
     }
 
-    suspend fun addFileContent(section: String, uri: android.net.Uri): ContentItem? = withContext(Dispatchers.IO) {
+    suspend fun addFileContent(uri: android.net.Uri): ContentItem? = withContext(Dispatchers.IO) {
         mutex.withLock {
             val relativePath = fileManager.copyFileToNotebook(context, uri, dataDir, "todos", "FILE")
                 ?: return@withLock null
@@ -175,7 +186,7 @@ class TodoRepository @Inject constructor(
         }
     }
 
-    suspend fun addTextContent(section: String, text: String): ContentItem? = withContext(Dispatchers.IO) {
+    suspend fun addTextContent(text: String): ContentItem? = withContext(Dispatchers.IO) {
         mutex.withLock {
             val item = ContentItem(type = ContentType.TEXT, content = text, order = board.unfinished.size)
             board = board.copy(unfinished = board.unfinished + item)

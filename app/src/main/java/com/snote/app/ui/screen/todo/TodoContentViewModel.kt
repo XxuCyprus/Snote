@@ -64,6 +64,12 @@ class TodoContentViewModel @Inject constructor(
         loadData()
     }
 
+    override fun onCleared() {
+        super.onCleared()
+        // 兜底：极端路径下页面销毁时若录音未收尾，停止录音并释放麦克风、清理未保存文件
+        cancelRecording()
+    }
+
     fun loadData() {
         viewModelScope.launch {
             todoRepository.loadTodos()
@@ -167,7 +173,7 @@ class TodoContentViewModel @Inject constructor(
 
     fun addTextContent(text: String) {
         viewModelScope.launch {
-            todoRepository.addTextContent(sectionId, text)
+            todoRepository.addTextContent(text)
             refreshItems()
             _showAddContentDialog.value = false
         }
@@ -182,21 +188,21 @@ class TodoContentViewModel @Inject constructor(
 
     fun addImageContent(uri: Uri) {
         viewModelScope.launch {
-            todoRepository.addImageContent(sectionId, uri)
+            todoRepository.addImageContent(uri)
             refreshItems()
         }
     }
 
     fun addVideoContent(uri: Uri) {
         viewModelScope.launch {
-            todoRepository.addVideoContent(sectionId, uri)
+            todoRepository.addVideoContent(uri)
             refreshItems()
         }
     }
 
     fun addFileContent(uri: Uri) {
         viewModelScope.launch {
-            todoRepository.addFileContent(sectionId, uri)
+            todoRepository.addFileContent(uri)
             refreshItems()
         }
     }
@@ -244,6 +250,28 @@ class TodoContentViewModel @Inject constructor(
 
     fun getAbsolutePath(relativePath: String): String {
         return appDataManager.getAbsolutePath(relativePath).absolutePath
+    }
+
+    /**
+     * 保存涂鸦元数据（savedPath.doodles.json，含原图路径，供下次编辑恢复）。
+     * 磁盘 I/O 在后台执行，避免占用主线程；与内容路径更新互不依赖。
+     */
+    fun saveDoodleMeta(doodleFilePath: String, savedPath: String, originalPath: String?) {
+        viewModelScope.launch(kotlinx.coroutines.Dispatchers.IO) {
+            try {
+                val doodleFile = java.io.File(doodleFilePath)
+                if (doodleFile.exists()) {
+                    val json = try {
+                        org.json.JSONObject(doodleFile.readText())
+                    } catch (_: Exception) {
+                        org.json.JSONObject()
+                    }
+                    json.put("originalPath", originalPath ?: "")
+                    java.io.File(savedPath + ".doodles.json").writeText(json.toString())
+                }
+            } catch (_: Exception) {
+            }
+        }
     }
 
     val isCompleted: Boolean get() = sectionId == "finished"

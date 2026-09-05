@@ -92,38 +92,6 @@ class FileManager {
     }
 
     /**
-     * 保存笔记本封面图片
-     */
-    fun saveCoverImage(
-        context: Context,
-        sourceUri: Uri,
-        dataDir: File,
-        notebookId: String
-    ): String? {
-        return try {
-            val coversDir = File(dataDir, "covers")
-            if (!coversDir.exists()) {
-                coversDir.mkdirs()
-            }
-
-            val extension = getFileExtension(context, sourceUri)
-            val fileName = "${notebookId}$extension"
-            val targetFile = File(coversDir, fileName)
-
-            context.contentResolver.openInputStream(sourceUri)?.use { input ->
-                FileOutputStream(targetFile).use { output ->
-                    input.copyTo(output)
-                }
-            }
-
-            "covers/$fileName"
-        } catch (e: Exception) {
-            e.printStackTrace()
-            null
-        }
-    }
-
-    /**
      * 删除文件
      */
     fun deleteFile(dataDir: File, relativePath: String): Boolean {

@@ -103,6 +103,10 @@ class ReaderViewModel @Inject constructor(
     val drawerScrollTarget: StateFlow<String?> = _drawerScrollTarget.asStateFlow()
     fun consumeDrawerScrollTarget() { _drawerScrollTarget.value = null }
 
+    // 笔记本在磁盘上已不存在（后台被外部删除）→ 界面自动退回上一页
+    private val _notebookGone = MutableStateFlow(false)
+    val notebookGone: StateFlow<Boolean> = _notebookGone.asStateFlow()
+
     // 标记过滤: false=全部, true=仅已标记章节
     private val _showMarkedOnly = MutableStateFlow(false)
     val showMarkedOnly: StateFlow<Boolean> = _showMarkedOnly.asStateFlow()
@@ -312,6 +316,8 @@ class ReaderViewModel @Inject constructor(
     override fun onCleared() {
         super.onCleared()
         studyJob?.cancel()
+        // 兜底：极端路径下页面销毁时若录音未收尾，停止录音并释放麦克风、清理未保存文件
+        cancelRecording()
         // viewModelScope 已随 onCleared 之前的 clear() 被取消，
         // 用独立作用域把最后一段学习时间结算落盘
         exitScope.launch { flushStudyTime() }
@@ -375,6 +381,34 @@ class ReaderViewModel @Inject constructor(
                     _currentChapter.value = nb.chapters.firstOrNull()
                 }
                 updateAncestors()
+            }
+        }
+    }
+
+    /**
+     * 回到前台时与磁盘静默同步（与 loadData 不同：不重置目录展开、
+     * 抽屉状态、当前章节等任何 UI 状态，数据没变时不触发任何刷新）。
+     *
+     *  - 笔记本已被外部删除 → 置 notebookGone，由界面自动退回上一页
+     *  - 当前章节被外部删除（笔记本还在）→ 回退到笔记本第一个章节
+     */
+    fun resyncFromDisk() {
+        viewModelScope.launch {
+            repository.initializeDataDir()
+            val nb = repository.getNotebookById(notebookId)
+            if (nb == null) {
+                _notebookGone.value = true
+                return@launch
+            }
+            if (nb != _notebook.value) {
+                _notebook.value = nb
+                val currentId = _currentChapter.value?.id
+                if (currentId != null && findChapter(nb.chapters, currentId) == null) {
+                    _currentChapter.value = nb.chapters.firstOrNull()
+                    updateAncestors()
+                }
+                _chapterRefreshToken.value++
+                _contentRefreshToken.value++
             }
         }
     }
@@ -554,6 +588,28 @@ class ReaderViewModel @Inject constructor(
 
     fun getAbsolutePath(relativePath: String): String {
         return repository.getAbsolutePath(relativePath).absolutePath
+    }
+
+    /**
+     * 保存涂鸦元数据（savedPath.doodles.json，含原图路径，供下次编辑恢复）。
+     * 磁盘 I/O 在后台执行，避免占用主线程；与内容路径更新互不依赖。
+     */
+    fun saveDoodleMeta(doodleFilePath: String, savedPath: String, originalPath: String?) {
+        viewModelScope.launch(Dispatchers.IO) {
+            try {
+                val doodleFile = java.io.File(doodleFilePath)
+                if (doodleFile.exists()) {
+                    val json = try {
+                        org.json.JSONObject(doodleFile.readText())
+                    } catch (_: Exception) {
+                        org.json.JSONObject()
+                    }
+                    json.put("originalPath", originalPath ?: "")
+                    java.io.File(savedPath + ".doodles.json").writeText(json.toString())
+                }
+            } catch (_: Exception) {
+            }
+        }
     }
 
     private fun fullRefresh() {

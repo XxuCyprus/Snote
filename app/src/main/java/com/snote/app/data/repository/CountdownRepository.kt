@@ -26,11 +26,8 @@ class CountdownRepository @Inject constructor(
     private val dataDir: File get() = appDataManager.dataDir
     private val countdownFile: File get() = File(dataDir, "snote_countdowns.json")
 
-    init {
-        kotlinx.coroutines.runBlocking {
-            loadCountdowns()
-        }
-    }
+    // 注意：不做启动时阻塞加载（runBlocking 会卡主线程），
+    // CountdownViewModel 在协程里显式调用 loadCountdowns()
 
     private suspend fun ensureDataDir() {
         val dir = dataDir

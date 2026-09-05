@@ -1,7 +1,6 @@
 package com.snote.app.ui.screen.todo
 
 import android.content.Context
-import android.graphics.Bitmap
 import android.graphics.drawable.GradientDrawable
 import android.media.MediaPlayer
 import android.os.Handler
@@ -11,10 +10,10 @@ import android.view.View
 import android.view.ViewGroup
 import android.widget.*
 import androidx.recyclerview.widget.RecyclerView
+import coil.load
 import com.snote.app.R
 import com.snote.app.data.model.ContentItem
 import com.snote.app.data.model.ContentType
-import com.snote.app.ui.screen.reader.ContentItemAdapter
 import java.io.File
 
 class TodoItemAdapter(
@@ -236,12 +235,9 @@ class TodoItemAdapter(
                 ContentType.IMAGE -> {
                     imgContent.visibility = View.VISIBLE
                     val path = getAbsolutePath(item.content)
-                    try {
-                        val bmp = ContentItemAdapter.decodeScaled(path)
-                        if (bmp != null) imgContent.setImageBitmap(bmp)
-                        else imgContent.setImageResource(android.R.drawable.ic_menu_report_image)
-                    } catch (_: Exception) {
-                        imgContent.setImageResource(android.R.drawable.ic_menu_report_image)
+                    // Coil 异步加载：主线程不再同步解码大图，自带内存缓存与视图回收取消
+                    imgContent.load(File(path)) {
+                        error(android.R.drawable.ic_menu_report_image)
                     }
                     imgContent.setOnClickListener { onImageClick(path) }
                     btnEdit.visibility = View.VISIBLE

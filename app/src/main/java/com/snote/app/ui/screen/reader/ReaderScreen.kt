@@ -108,18 +108,26 @@ fun ReaderScreen(
     val context = LocalContext.current
     val listState = rememberLazyListState()
 
-    // 监听前台/后台切换，暂停/恢复学习计时
+    // 监听前台/后台切换，暂停/恢复学习计时；回前台时与磁盘静默同步
     val lifecycleOwner = LocalLifecycleOwner.current
     DisposableEffect(lifecycleOwner) {
         val observer = LifecycleEventObserver { _, event ->
             when (event) {
                 Lifecycle.Event.ON_STOP -> viewModel.pauseStudyTimer()
                 Lifecycle.Event.ON_START -> viewModel.resumeStudyTimer()
+                Lifecycle.Event.ON_RESUME -> viewModel.resyncFromDisk()
                 else -> {}
             }
         }
         lifecycleOwner.lifecycle.addObserver(observer)
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
+
+    // 笔记本被外部删除（后台期间）→ 自动退回上一页（我的笔记）
+    LaunchedEffect(Unit) {
+        viewModel.notebookGone.collect { gone ->
+            if (gone) onBackClick()
+        }
     }
 
     // 全屏图片查看状态
@@ -146,16 +154,10 @@ fun ReaderScreen(
                 val dataDirPath = viewModel.getAbsolutePath("")
                 val relativePath = savedPath.removePrefix("$dataDirPath/")
                 viewModel.updateImageContent(itemId, relativePath)
-                // 保存涂鸦数据 + 原图路径，用于下次重新编辑时恢复
+                // 保存涂鸦数据 + 原图路径（后台 I/O），用于下次重新编辑时恢复
                 val doodleFilePath = result.data?.getStringExtra(IMGEditActivity.EXTRA_DOODLE_FILE_PATH)
                 if (doodleFilePath != null) {
-                    val doodleFile = java.io.File(doodleFilePath)
-                    if (doodleFile.exists()) {
-                        val doodleJson = doodleFile.readText()
-                        val json = try { org.json.JSONObject(doodleJson) } catch (e: Exception) { org.json.JSONObject() }
-                        json.put("originalPath", pendingEditOriginalPath ?: "")
-                        java.io.File(savedPath + ".doodles.json").writeText(json.toString())
-                    }
+                    viewModel.saveDoodleMeta(doodleFilePath, savedPath, pendingEditOriginalPath)
                 }
             }
         }
@@ -440,13 +442,16 @@ fun ReaderScreen(
 
                             // 加载已有涂鸦数据
                             val existingJsonFile = File("$path.doodles.json")
-                            val originalPath: String = if (existingJsonFile.exists()) {
+                            var originalPath: String = if (existingJsonFile.exists()) {
                                 try {
                                     val json = org.json.JSONObject(existingJsonFile.readText())
                                     val op = json.optString("originalPath", "")
                                     if (op.isNotEmpty()) op else path
                                 } catch (e: Exception) { path }
                             } else path
+                            // 自愈兜底：记录的原图若已不存在（历史版本误删等），
+                            // 退回编辑当前图本身，保证编辑器永远拿到真实存在的底图
+                            if (!File(originalPath).exists()) originalPath = path
                             pendingEditOriginalPath = originalPath
 
                             // 原图直接传给编辑器（IMGEditActivity 只读不写原图）
@@ -487,7 +492,7 @@ fun ReaderScreen(
                 Column(Modifier.fillMaxSize().padding(horizontal = 16.dp)) {
                     if (chapter.items.isEmpty()) {
                         Spacer(Modifier.weight(1f))
-                        EmptyContentHint()
+                        EmptyContentHint(themeColor = viewModel.themeColor)
                         Spacer(Modifier.weight(1f))
                     } else {
                         AndroidView(
@@ -1188,7 +1193,7 @@ fun ChapterHeader(title: String) {
 }
 
 @Composable
-fun EmptyContentHint() {
+fun EmptyContentHint(themeColor: Color) {
     Box(
         modifier = Modifier
             .fillMaxWidth()
@@ -1200,13 +1205,13 @@ fun EmptyContentHint() {
                 Icons.Rounded.NoteAdd,
                 contentDescription = null,
                 modifier = Modifier.size(40.dp),
-                tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f)
+                tint = themeColor
             )
             Spacer(modifier = Modifier.height(12.dp))
             Text(
                 text = "点击右下角按钮添加内容",
                 style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f)
+                color = themeColor
             )
         }
     }

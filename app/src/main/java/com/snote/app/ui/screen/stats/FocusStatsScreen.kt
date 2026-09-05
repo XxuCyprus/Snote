@@ -25,6 +25,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.snote.app.ui.anim.CenterEnterSpec
 import com.snote.app.ui.anim.CenterExitSpec
 import java.time.Instant
@@ -53,6 +56,16 @@ fun FocusStatsScreen(
     )
 
     LaunchedEffect(Unit) { viewModel.loadData() }
+
+    // 回到前台时与磁盘重新同步（后台期间文件夹/数据可能被外部修改）
+    val statsLifecycleOwner = LocalLifecycleOwner.current
+    DisposableEffect(statsLifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) viewModel.loadData()
+        }
+        statsLifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { statsLifecycleOwner.lifecycle.removeObserver(observer) }
+    }
 
     val animationProgress = remember { Animatable(0f) }
     LaunchedEffect(slices) {

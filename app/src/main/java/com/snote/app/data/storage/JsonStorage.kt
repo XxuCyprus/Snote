@@ -1,7 +1,5 @@
 package com.snote.app.data.storage
 
-import android.content.Context
-import android.net.Uri
 import android.util.Log
 import com.google.gson.Gson
 import com.google.gson.GsonBuilder
@@ -63,16 +61,6 @@ class JsonStorage {
         } catch (e: Exception) {
             tempFile.delete()
             false
-        }
-    }
-
-    fun loadDataFromUri(context: Context, uri: Uri): SnoteData {
-        return try {
-            val file = File(uri.path ?: return SnoteData())
-            loadData(file)
-        } catch (e: Exception) {
-            Log.e(TAG, "从URI加载失败", e)
-            SnoteData()
         }
     }
 }

@@ -47,6 +47,9 @@ import androidx.compose.ui.window.Dialog
 import androidx.core.content.ContextCompat
 import androidx.core.content.FileProvider
 import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import com.snote.app.data.model.ContentItem
@@ -87,6 +90,16 @@ fun TodoContentScreen(
     val themeColor = if (isCompleted) Color(0xFF2E7D32) else Color(0xFFFF6B35)
     val context = LocalContext.current
 
+    // 回到前台时与磁盘重新同步（后台期间文件夹/数据可能被外部修改或删除）
+    val contentLifecycleOwner = LocalLifecycleOwner.current
+    DisposableEffect(contentLifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) viewModel.loadData()
+        }
+        contentLifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { contentLifecycleOwner.lifecycle.removeObserver(observer) }
+    }
+
     // FAB-origin animation
     var fabBounds by remember { mutableStateOf(Rect.Zero) }
     val animProgress = remember { Animatable(0f) }
@@ -122,16 +135,10 @@ fun TodoContentScreen(
                 val relativePath = savedPath.removePrefix("$dataDirPath/")
                 android.util.Log.d("TodoEdit", "dataDirPath=$dataDirPath, relativePath=$relativePath")
                 viewModel.updateImageContent(itemId, relativePath)
-                // 保存涂鸦数据 + 原图路径
+                // 保存涂鸦数据 + 原图路径（后台 I/O）
                 val doodleFilePath = result.data?.getStringExtra(IMGEditActivity.EXTRA_DOODLE_FILE_PATH)
                 if (doodleFilePath != null) {
-                    val doodleFile = File(doodleFilePath)
-                    if (doodleFile.exists()) {
-                        val doodleJson = doodleFile.readText()
-                        val json = try { org.json.JSONObject(doodleJson) } catch (_: Exception) { org.json.JSONObject() }
-                        json.put("originalPath", pendingEditOriginalPath ?: "")
-                        File(savedPath + ".doodles.json").writeText(json.toString())
-                    }
+                    viewModel.saveDoodleMeta(doodleFilePath, savedPath, pendingEditOriginalPath)
                 }
             }
         }
@@ -302,13 +309,16 @@ fun TodoContentScreen(
 
                             // 加载已有涂鸦数据
                             val existingJsonFile = File("$path.doodles.json")
-                            val originalPath: String = if (existingJsonFile.exists()) {
+                            var originalPath: String = if (existingJsonFile.exists()) {
                                 try {
                                     val json = org.json.JSONObject(existingJsonFile.readText())
                                     val op = json.optString("originalPath", "")
                                     if (op.isNotEmpty()) op else path
                                 } catch (_: Exception) { path }
                             } else path
+                            // 自愈兜底：记录的原图若已不存在（历史版本误删等），
+                            // 退回编辑当前图本身，保证编辑器永远拿到真实存在的底图
+                            if (!File(originalPath).exists()) originalPath = path
                             pendingEditOriginalPath = originalPath
 
                             // 原图直接传给编辑器（IMGEditActivity 只读不写原图）

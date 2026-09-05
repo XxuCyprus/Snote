@@ -24,8 +24,8 @@ android {
         // API 26-29 无法授予该权限、无法保证数据落盘，因此最低支持到 Android 11
         minSdk = 30
         targetSdk = 34
-        versionCode = 20
-        versionName = "5.2.0"
+        versionCode = 21
+        versionName = "5.2.1"
     }
 
     signingConfigs {
@@ -104,15 +104,12 @@ dependencies {
 
     // ========== Coil (图片加载) ==========
     implementation("io.coil-kt:coil-compose:2.7.0")
-    implementation("androidx.exifinterface:exifinterface:1.3.7")
+    // coil 完整包：RecyclerView 适配器里 ImageView.load 扩展所需（compose 包不含）
+    implementation("io.coil-kt:coil:2.7.0")
 
     // ========== JSON处理 ==========
     // Gson - Google的JSON序列化/反序列化库
     implementation("com.google.code.gson:gson:2.11.0")
-
-    // ========== 数据存储 ==========
-    // DataStore - 用于存储简单的键值对数据（如设置项）
-    implementation("androidx.datastore:datastore-preferences:1.1.1")
 
     // ========== Imaging 图片编辑库 ==========
     implementation(project(":image"))

@@ -20,6 +20,9 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.snote.app.data.repository.DataRepository
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -33,6 +36,16 @@ fun SearchScreen(
     val results by viewModel.results.collectAsState()
     val hasSearched by viewModel.hasSearched.collectAsState()
     val activeFilters by viewModel.activeFilters.collectAsState()
+
+    // 回到前台时静默重搜（后台期间数据可能被外部修改或删除）
+    val searchLifecycleOwner = LocalLifecycleOwner.current
+    DisposableEffect(searchLifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) viewModel.refreshOnResume()
+        }
+        searchLifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { searchLifecycleOwner.lifecycle.removeObserver(observer) }
+    }
 
     // 筛选在组合期计算一次，供空态判断与列表共用
     val filteredResults = results.filter { it.matchType in activeFilters }
