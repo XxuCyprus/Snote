@@ -14,6 +14,7 @@ import androidx.recyclerview.widget.RecyclerView
 import com.snote.app.R
 
 class ChapterAdapter(
+    private val onSurfaceColor: Int,
     private val onSwitchChapter: (String) -> Unit,
     private val onToggleExpand: (String) -> Unit,
     private val onToggleMark: (String) -> Unit,
@@ -113,6 +114,7 @@ class ChapterAdapter(
 
             // 标题文字 — 层级越高字号越大
             tvTitle.text = ch.title
+            tvTitle.setTextColor(onSurfaceColor)
             when (level) {
                 0 -> { tvTitle.textSize = 15f; tvTitle.setTypeface(tvTitle.typeface, android.graphics.Typeface.BOLD) }
                 1 -> { tvTitle.textSize = 14f; tvTitle.setTypeface(tvTitle.typeface, android.graphics.Typeface.BOLD) }

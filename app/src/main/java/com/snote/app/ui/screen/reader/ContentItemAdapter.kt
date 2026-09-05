@@ -1,13 +1,10 @@
 package com.snote.app.ui.screen.reader
 
+import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
-import android.graphics.Color
-import android.graphics.ImageDecoder
-import android.graphics.Matrix
 import android.graphics.drawable.GradientDrawable
 import android.media.MediaPlayer
-import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.view.LayoutInflater
@@ -22,6 +19,10 @@ import java.io.File
 
 class ContentItemAdapter(
     private val themeColor: Int,
+    private val surfaceColor: Int,
+    private val onSurfaceColor: Int,
+    private val onSurfaceVariantColor: Int,
+    private val appContext: Context,
     private val getAbsolutePath: (String) -> String,
     private val onDelete: (String) -> Unit,
     private val onEdit: (String) -> Unit,
@@ -43,6 +44,24 @@ class ContentItemAdapter(
     companion object {
         private const val TYPE_HEADER = 0
         private const val TYPE_ITEM = 1
+
+        /**
+         * 按最大边长降采样解码，避免整页大图全分辨率解码导致 OOM
+         */
+        fun decodeScaled(path: String, maxDim: Int = 2048): Bitmap? {
+            val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+            BitmapFactory.decodeFile(path, bounds)
+            if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return null
+            var sample = 1
+            while (bounds.outWidth / (sample * 2) >= maxDim || bounds.outHeight / (sample * 2) >= maxDim) {
+                sample *= 2
+            }
+            val opts = BitmapFactory.Options().apply {
+                inSampleSize = sample
+                inPreferredConfig = Bitmap.Config.ARGB_8888
+            }
+            return BitmapFactory.decodeFile(path, opts)
+        }
     }
 
     var headerTitle: String = ""
@@ -97,7 +116,7 @@ class ContentItemAdapter(
         try {
             val file = File(path)
             if (!file.exists()) {
-                Toast.makeText(null, "音频文件不存在", Toast.LENGTH_SHORT).show()
+                Toast.makeText(appContext, "音频文件不存在", Toast.LENGTH_SHORT).show()
                 return
             }
             mediaPlayer = MediaPlayer().apply {
@@ -163,6 +182,7 @@ class ContentItemAdapter(
     inner class HeaderVH(itemView: View) : RecyclerView.ViewHolder(itemView) {
         fun bind(title: String) {
             (itemView as TextView).text = title
+            (itemView as TextView).setTextColor(onSurfaceColor)
             itemView.setPadding(0, 24, 0, 8)
             (itemView as TextView).textSize = 22f
             (itemView as TextView).setTypeface(null, android.graphics.Typeface.BOLD)
@@ -202,7 +222,23 @@ class ContentItemAdapter(
         }
 
         fun bind(item: ContentItem, position: Int) {
-            val markColor = Color.parseColor("#FFA000")
+            val markColor = android.graphics.Color.parseColor("#FFA000")
+
+            // 暗色主题下卡片底色/文字色跟随主题
+            cardRoot.setBackgroundColor(
+                if (item.isMarked) android.graphics.Color.parseColor("#FFFFF8E1") else surfaceColor
+            )
+            tvText.setTextColor(onSurfaceColor)
+            tvVideoName.setTextColor(onSurfaceColor)
+            tvAudioName.setTextColor(onSurfaceColor)
+            tvAudioCurrent.setTextColor(onSurfaceVariantColor)
+            tvAudioTotal.setTextColor(onSurfaceVariantColor)
+            tvFileName.setTextColor(onSurfaceColor)
+            (btnMoveUp.getChildAt(0) as TextView).setTextColor(onSurfaceVariantColor)
+            (btnMoveDown.getChildAt(0) as TextView).setTextColor(onSurfaceVariantColor)
+            (btnEdit.getChildAt(0) as TextView).setTextColor(themeColor)
+            (btnSaveToGallery.getChildAt(0) as TextView).setTextColor(0xFF4CAF50.toInt())
+            (btnDelete.getChildAt(0) as TextView).setTextColor(0xFFB3261E.toInt())
 
             // 只在类型变化时重置可见性，避免同类型滚动时闪烁
             if (item.type != lastContentType) {
@@ -230,22 +266,9 @@ class ContentItemAdapter(
                     imgContent.visibility = View.VISIBLE
                     val path = getAbsolutePath(item.content)
                     try {
-                        val file = File(path)
-                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
-                            // Android 9+：ImageDecoder 软件解码（全分辨率，避免 GPU 纹理限制降采样）
-                            val source = ImageDecoder.createSource(file)
-                            val drawable = ImageDecoder.decodeDrawable(source) { decoder, _, _ ->
-                                decoder.isMutableRequired = false
-                            }
-                            imgContent.setImageDrawable(drawable)
-                        } else {
-                            // Android 8 及以下：BitmapFactory
-                            val opts = BitmapFactory.Options().apply {
-                                inPreferredConfig = Bitmap.Config.ARGB_8888
-                            }
-                            val bmp = BitmapFactory.decodeFile(path, opts)
-                            if (bmp != null) imgContent.setImageBitmap(bmp)
-                        }
+                        val bmp = decodeScaled(path)
+                        if (bmp != null) imgContent.setImageBitmap(bmp)
+                        else imgContent.setImageResource(android.R.drawable.ic_menu_report_image)
                     } catch (e: Exception) {
                         imgContent.setImageResource(android.R.drawable.ic_menu_report_image)
                     }
@@ -296,11 +319,6 @@ class ContentItemAdapter(
                 if (isMarked) markColor else 0x6649474F.toInt()
             )
             btnMark.setOnClickListener { onToggleMark(item.id) }
-
-            // Background color for marked items
-            cardRoot.setBackgroundColor(
-                if (isMarked) Color.parseColor("#FFFFF8E1") else Color.WHITE
-            )
 
             // Move buttons
             btnMoveUp.visibility = if (position > 0) View.VISIBLE else View.GONE

@@ -36,25 +36,32 @@ class JsonStorage {
 
     fun saveData(dataDir: File, data: SnoteData, fileName: String = dataFileName): Boolean {
         val dataFile = File(dataDir, fileName)
-        val tempFile = File(dataDir, "$fileName.tmp")
         return try {
-            val json = gson.toJson(data)
-            // 先写入临时文件，再重命名（原子操作，防止崩溃时损坏）
-            tempFile.writeText(json, Charsets.UTF_8)
-            val success = tempFile.renameTo(dataFile)
-            if (success) {
-                Log.d(TAG, "保存成功: ${dataFile.absolutePath}, 大小: ${dataFile.length()}")
-            } else {
-                // renameTo 失败时尝试直接写入
-                Log.w(TAG, "renameTo 失败，尝试直接写入")
-                dataFile.writeText(json, Charsets.UTF_8)
-                tempFile.delete()
-                Log.d(TAG, "直接写入成功: ${dataFile.absolutePath}, 大小: ${dataFile.length()}")
-            }
-            true
+            writeTextAtomic(dataFile, gson.toJson(data))
         } catch (e: Exception) {
             Log.e(TAG, "保存失败: ${e.message}", e)
-            tempFile.delete()  // 清理临时文件
+            false
+        }
+    }
+
+    /**
+     * 原子写入：先写临时文件再重命名，防止崩溃/断电时产生半截 JSON。
+     * 重命名失败（个别文件系统限制）时退化为直接写入。
+     * 供 JsonStorage 自身以及 Todo/Countdown/StudyTime 仓库共用。
+     */
+    fun writeTextAtomic(target: File, text: String): Boolean {
+        val tempFile = File(target.parentFile, target.name + ".tmp")
+        return try {
+            tempFile.writeText(text, Charsets.UTF_8)
+            if (tempFile.renameTo(target)) {
+                true
+            } else {
+                target.writeText(text, Charsets.UTF_8)
+                tempFile.delete()
+                true
+            }
+        } catch (e: Exception) {
+            tempFile.delete()
             false
         }
     }

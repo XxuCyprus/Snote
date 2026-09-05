@@ -44,6 +44,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onGloballyPositioned
@@ -71,6 +72,10 @@ import coil.request.ImageRequest
 import com.snote.app.data.model.Chapter
 import com.snote.app.data.model.ContentItem
 import com.snote.app.data.model.ContentType
+import com.snote.app.ui.anim.CenterEnterSpec
+import com.snote.app.ui.anim.CenterExitSpec
+import com.snote.app.ui.anim.OverlayEnterSpec
+import com.snote.app.ui.anim.OverlayExitSpec
 import java.io.File
 import java.util.UUID
 import me.minetsh.imaging.IMGEditActivity
@@ -173,9 +178,9 @@ fun ReaderScreen(
     val isDialogActive = showAddContentDialog || showRecorderDialog
     LaunchedEffect(isDialogActive) {
         if (isDialogActive) {
-            animProgress.animateTo(1f, spring(dampingRatio = 0.6f, stiffness = 450f))
+            animProgress.animateTo(1f, OverlayEnterSpec)
         } else {
-            animProgress.animateTo(0f, spring(dampingRatio = 0.7f, stiffness = 350f))
+            animProgress.animateTo(0f, OverlayExitSpec)
         }
     }
 
@@ -183,9 +188,9 @@ fun ReaderScreen(
     val chapterAnimProgress = remember { Animatable(0f) }
     LaunchedEffect(showAddChapterDialog) {
         if (showAddChapterDialog) {
-            chapterAnimProgress.animateTo(1f, spring(dampingRatio = 0.45f, stiffness = 400f))
+            chapterAnimProgress.animateTo(1f, CenterEnterSpec)
         } else {
-            chapterAnimProgress.animateTo(0f, spring(dampingRatio = 0.7f, stiffness = 500f))
+            chapterAnimProgress.animateTo(0f, CenterExitSpec)
         }
     }
 
@@ -193,9 +198,9 @@ fun ReaderScreen(
     val editTextAnimProgress = remember { Animatable(0f) }
     LaunchedEffect(editingTextItem) {
         if (editingTextItem != null) {
-            editTextAnimProgress.animateTo(1f, spring(dampingRatio = 0.45f, stiffness = 350f))
+            editTextAnimProgress.animateTo(1f, CenterEnterSpec)
         } else {
-            editTextAnimProgress.animateTo(0f, spring(dampingRatio = 0.7f, stiffness = 500f))
+            editTextAnimProgress.animateTo(0f, CenterExitSpec)
         }
     }
 
@@ -203,9 +208,9 @@ fun ReaderScreen(
     val renameAnimProgress = remember { Animatable(0f) }
     LaunchedEffect(renamingChapterId) {
         if (renamingChapterId != null) {
-            renameAnimProgress.animateTo(1f, spring(dampingRatio = 0.45f, stiffness = 350f))
+            renameAnimProgress.animateTo(1f, CenterEnterSpec)
         } else {
-            renameAnimProgress.animateTo(0f, spring(dampingRatio = 0.7f, stiffness = 500f))
+            renameAnimProgress.animateTo(0f, CenterExitSpec)
         }
     }
 
@@ -213,9 +218,9 @@ fun ReaderScreen(
     val renameContentAnimProgress = remember { Animatable(0f) }
     LaunchedEffect(renamingContentItemId) {
         if (renamingContentItemId != null) {
-            renameContentAnimProgress.animateTo(1f, spring(dampingRatio = 0.45f, stiffness = 350f))
+            renameContentAnimProgress.animateTo(1f, CenterEnterSpec)
         } else {
-            renameContentAnimProgress.animateTo(0f, spring(dampingRatio = 0.7f, stiffness = 500f))
+            renameContentAnimProgress.animateTo(0f, CenterExitSpec)
         }
     }
 
@@ -223,9 +228,9 @@ fun ReaderScreen(
     val drawerAnimProgress = remember { Animatable(1f) }
     LaunchedEffect(showDrawer) {
         if (showDrawer) {
-            drawerAnimProgress.animateTo(0f, spring(dampingRatio = 0.6f, stiffness = 450f))
+            drawerAnimProgress.animateTo(0f, OverlayEnterSpec)
         } else {
-            drawerAnimProgress.animateTo(1f, spring(dampingRatio = 0.65f, stiffness = 400f))
+            drawerAnimProgress.animateTo(1f, OverlayExitSpec)
         }
     }
 
@@ -234,9 +239,9 @@ fun ReaderScreen(
     val deleteAnimProgress = remember { Animatable(1f) }
     LaunchedEffect(deleteDialogVisible) {
         if (deleteDialogVisible) {
-            deleteAnimProgress.animateTo(0f, spring(dampingRatio = 0.6f, stiffness = 450f))
+            deleteAnimProgress.animateTo(0f, OverlayEnterSpec)
         } else {
-            deleteAnimProgress.animateTo(1f, spring(dampingRatio = 0.65f, stiffness = 400f))
+            deleteAnimProgress.animateTo(1f, OverlayExitSpec)
         }
     }
 
@@ -398,9 +403,16 @@ fun ReaderScreen(
 
                 // RecyclerView 适配器 — 不可用 remember(chapter.id)，否则切换章节时
                 // 创建的 adapter 实例不会挂到 RecyclerView 上（factory 只执行一次）
-                val contentAdapter = remember {
+                val surfaceColor = MaterialTheme.colorScheme.surface.toArgb()
+                val onSurfaceColor = MaterialTheme.colorScheme.onSurface.toArgb()
+                val onSurfaceVariantColor = MaterialTheme.colorScheme.onSurfaceVariant.toArgb()
+                val contentAdapter = remember(surfaceColor, onSurfaceColor, onSurfaceVariantColor) {
                     ContentItemAdapter(
                         themeColor = viewModel.themeColor.hashCode(),
+                        surfaceColor = surfaceColor,
+                        onSurfaceColor = onSurfaceColor,
+                        onSurfaceVariantColor = onSurfaceVariantColor,
+                        appContext = context.applicationContext,
                         getAbsolutePath = { rel -> viewModel.getAbsolutePath(rel) },
                         onDelete = { deleteTargetId = it },
                         onEdit = { id ->
@@ -465,10 +477,10 @@ fun ReaderScreen(
                         }
                     )
                 }
-                LaunchedEffect(sortedItems) {
+                LaunchedEffect(sortedItems, contentAdapter) {
                     contentAdapter.submitList(sortedItems)
                 }
-                LaunchedEffect(chapter.title) {
+                LaunchedEffect(chapter.title, contentAdapter) {
                     contentAdapter.headerTitle = chapter.title
                 }
 
@@ -491,6 +503,10 @@ fun ReaderScreen(
                                     setPadding(0, 0, 0, px88)
                                     this.adapter = a
                                 }
+                            },
+                            update = { rv ->
+                                // 主题变化会重建 adapter 实例，这里重新挂接
+                                if (rv.adapter != contentAdapter) rv.adapter = contentAdapter
                             }
                         )
                     }
@@ -623,7 +639,7 @@ fun ReaderScreen(
                                     color = MaterialTheme.colorScheme.onPrimary
                                 )
                                 Text(
-                                    text = "${chapters.size} 个章节",
+                                    text = "${countChaptersDeep(chapters)} 个章节",
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.7f)
                                 )
@@ -701,8 +717,10 @@ fun ReaderScreen(
                         }
 
                         // RecyclerView 适配器 — 用原生 View 渲染，绕过 Compose 渲染瓶颈
-                        val adapter = remember {
+                        val onSurfaceColor = MaterialTheme.colorScheme.onSurface.toArgb()
+                        val adapter = remember(onSurfaceColor) {
                             ChapterAdapter(
+                                onSurfaceColor = onSurfaceColor,
                                 onSwitchChapter = { viewModel.switchChapter(it) },
                                 onToggleExpand = { viewModel.toggleChapterExpanded(it) },
                                 onToggleMark = { viewModel.toggleChapterMarked(it) },
@@ -713,7 +731,7 @@ fun ReaderScreen(
                                 onRename = { renamingChapterId = it }
                             )
                         }
-                        LaunchedEffect(flatNodes) {
+                        LaunchedEffect(flatNodes, adapter) {
                             adapter.submitList(flatNodes)
                         }
 
@@ -730,6 +748,8 @@ fun ReaderScreen(
                                 }
                             },
                             update = { rv ->
+                                // 主题变化会重建 adapter 实例，这里重新挂接
+                                if (rv.adapter != adapter) rv.adapter = adapter
                                 val lm = rv.layoutManager as LinearLayoutManager
                                 if (scrollTargetIdx >= 0) {
                                     lm.scrollToPositionWithOffset(scrollTargetIdx, 0)
@@ -1026,6 +1046,13 @@ private fun findChapterTitle(chapters: List<Chapter>, chapterId: String): String
 }
 
 /**
+ * 递归统计章节总数（含所有子章节）
+ */
+private fun countChaptersDeep(chapters: List<Chapter>): Int {
+    return chapters.sumOf { 1 + countChaptersDeep(it.children) }
+}
+
+/**
  * 扁平化的目录树节点，用于 LazyColumn 虚拟化渲染
  */
 data class FlatChapterNode(
@@ -1183,414 +1210,6 @@ fun EmptyContentHint() {
             )
         }
     }
-}
-
-/**
- * 目录树节点 — 含展开/折叠、上移、下移、添加子章节、删除
- */
-@Composable
-fun ChapterTreeItem(
-    chapter: Chapter,
-    level: Int,
-    viewModel: ReaderViewModel,
-    siblings: List<Chapter> = emptyList(),
-    isExpanded: Boolean = false,
-    isCurrent: Boolean = false,
-    canMoveUp: Boolean = false,
-    canMoveDown: Boolean = false
-) {
-    val idx = remember(chapter.id, siblings) { siblings.indexOfFirst { it.id == chapter.id } }
-    var showDeleteConfirm by remember { mutableStateOf(false) }
-    val sharedSource = remember { MutableInteractionSource() }
-
-    val colorScheme = MaterialTheme.colorScheme
-    val levelColor = remember(level) {
-        when (level) {
-            0 -> colorScheme.primary
-            1 -> colorScheme.secondary
-            2 -> colorScheme.tertiary
-            else -> colorScheme.outline
-        }
-    }
-
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .drawBehind {
-                drawRect(
-                    color = levelColor,
-                    topLeft = Offset.Zero,
-                    size = Size(3.dp.toPx(), size.height)
-                )
-            }
-            .then(
-                if (isCurrent) Modifier.background(
-                    MaterialTheme.colorScheme.primary.copy(alpha = 0.08f)
-                ) else Modifier
-            )
-            .clickable(
-                indication = null,
-                interactionSource = sharedSource,
-                onClick = { viewModel.switchChapter(chapter.id) }
-            )
-            .padding(
-                start = (12 + level * 16).dp,
-                top = 8.dp,
-                bottom = 8.dp,
-                end = 8.dp
-            ),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-            // 展开/折叠（轻量，无ripple）
-            if (chapter.children.isNotEmpty()) {
-                Box(
-                    modifier = Modifier
-                        .size(30.dp)
-                        .clickable(indication = null, interactionSource = sharedSource) {
-                            viewModel.toggleChapterExpanded(chapter.id)
-                        },
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(
-                        if (isExpanded) Icons.Rounded.KeyboardArrowDown else Icons.Rounded.KeyboardArrowRight,
-                        contentDescription = null,
-                        modifier = Modifier.size(16.dp)
-                    )
-                }
-            } else {
-                Spacer(modifier = Modifier.width(30.dp))
-            }
-
-            // 章节标题
-            Text(
-                text = chapter.title,
-                style = when (level) {
-                    0 -> MaterialTheme.typography.titleSmall
-                    1 -> MaterialTheme.typography.bodyLarge
-                    else -> MaterialTheme.typography.bodyMedium
-                },
-                fontWeight = when (level) {
-                    0 -> FontWeight.Bold
-                    1 -> FontWeight.SemiBold
-                    else -> FontWeight.Medium
-                },
-                modifier = Modifier.weight(1f),
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis
-            )
-
-            // 操作按钮区（全部无ripple）
-            Row {
-                // 标记
-                Box(
-                    modifier = Modifier
-                        .size(24.dp)
-                        .clickable(indication = null, interactionSource = sharedSource) {
-                            viewModel.toggleChapterMarked(chapter.id)
-                        },
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(
-                        if (chapter.isMarked) Icons.Rounded.Star else Icons.Rounded.StarBorder,
-                        contentDescription = "标记",
-                        modifier = Modifier.size(14.dp),
-                        tint = if (chapter.isMarked) Color(0xFFFFA000)
-                               else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f)
-                    )
-                }
-                // 删除
-                Box(
-                    modifier = Modifier
-                        .size(24.dp)
-                        .clickable(indication = null, interactionSource = sharedSource) {
-                            showDeleteConfirm = true
-                        },
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(
-                        Icons.Rounded.Close,
-                        contentDescription = "删除",
-                        modifier = Modifier.size(14.dp),
-                        tint = MaterialTheme.colorScheme.error.copy(alpha = 0.6f)
-                    )
-                }
-                // 上移
-                if (canMoveUp) {
-                    Box(
-                        modifier = Modifier
-                            .size(24.dp)
-                            .clickable(indication = null, interactionSource = sharedSource) {
-                                viewModel.swapChapters(chapter.id, siblings[idx - 1].id)
-                            },
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Icon(Icons.Rounded.KeyboardArrowUp, contentDescription = "上移", modifier = Modifier.size(14.dp))
-                    }
-                }
-                // 下移
-                if (canMoveDown) {
-                    Box(
-                        modifier = Modifier
-                            .size(24.dp)
-                            .clickable(indication = null, interactionSource = sharedSource) {
-                                viewModel.swapChapters(chapter.id, siblings[idx + 1].id)
-                            },
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Icon(Icons.Rounded.KeyboardArrowDown, contentDescription = "下移", modifier = Modifier.size(14.dp))
-                    }
-                }
-                // 添加子章节
-                if (chapter.level < 6) {
-                    Box(
-                        modifier = Modifier
-                            .size(24.dp)
-                            .clickable(indication = null, interactionSource = sharedSource) {
-                                viewModel.showAddChapterDialog(chapter.id)
-                            },
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Icon(Icons.Rounded.Add, contentDescription = "添加子章节", modifier = Modifier.size(14.dp))
-                    }
-                }
-            }
-        }
-
-}
-
-/**
- * 内容条目卡片 - 支持图片点击放大、视频播放
- */
-@Composable
-fun ContentItemCard(
-    item: ContentItem,
-    absolutePath: String,
-    onDelete: () -> Unit,
-    onEditContent: (() -> Unit)? = null,
-    onToggleMark: (() -> Unit)? = null,
-    canMoveUp: Boolean = true,
-    canMoveDown: Boolean = true,
-    onMoveUp: () -> Unit = {},
-    onMoveDown: () -> Unit = {},
-    onImageClick: (path: String) -> Unit = {}
-) {
-    var showDeleteConfirm by remember { mutableStateOf(false) }
-    val context = LocalContext.current
-    val markColor = Color(0xFFFFA000)
-
-    val shape = RoundedCornerShape(12.dp)
-    Box(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(shape)
-            .then(
-                if (item.isMarked) Modifier.border(1.5.dp, markColor, shape)
-                else Modifier
-            )
-            .background(if (item.isMarked) Color(0xFFFFF8E1) else MaterialTheme.colorScheme.surface)
-            .padding(14.dp)
-    ) {
-        Column {
-            // 标记星标 + 内容
-            Row(verticalAlignment = Alignment.Top) {
-                Column(modifier = Modifier.weight(1f)) {
-            when (item.type) {
-                ContentType.TEXT -> {
-                    Text(
-                        text = item.content,
-                        style = MaterialTheme.typography.bodyLarge,
-                        lineHeight = 26.sp
-                    )
-                }
-
-                ContentType.IMAGE -> {
-                    AsyncImage(
-                        model = ImageRequest.Builder(LocalContext.current)
-                            .data(File(absolutePath))
-                            .crossfade(false)
-                            .build(),
-                        contentDescription = "图片，点击可放大",
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(8.dp))
-                            .clickable { onImageClick(absolutePath) },
-                        contentScale = ContentScale.FillWidth
-                    )
-                }
-
-                ContentType.VIDEO -> {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(10.dp))
-                            .background(MaterialTheme.colorScheme.surfaceVariant)
-                            .clickable {
-                                val file = File(absolutePath)
-                                if (!file.exists()) {
-                                    android.widget.Toast.makeText(
-                                        context,
-                                        "视频文件不存在",
-                                        android.widget.Toast.LENGTH_SHORT
-                                    ).show()
-                                    return@clickable
-                                }
-                                try {
-                                    val uri = FileProvider.getUriForFile(
-                                        context,
-                                        "${context.packageName}.fileprovider",
-                                        file
-                                    )
-                                    val intent = Intent(Intent.ACTION_VIEW).apply {
-                                        setDataAndType(uri, "video/*")
-                                        addFlags(
-                                            Intent.FLAG_GRANT_READ_URI_PERMISSION
-                                                    or Intent.FLAG_ACTIVITY_NEW_TASK
-                                        )
-                                    }
-                                    val chooser = Intent.createChooser(intent, "选择播放器")
-                                    context.startActivity(chooser)
-                                } catch (e: Exception) {
-                                    android.widget.Toast.makeText(
-                                        context,
-                                        "无法播放：${e.message}",
-                                        android.widget.Toast.LENGTH_SHORT
-                                    ).show()
-                                }
-                            }
-                            .padding(14.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .size(44.dp)
-                                .clip(CircleShape)
-                                .background(MaterialTheme.colorScheme.primary),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Icon(
-                                Icons.Rounded.PlayArrow,
-                                contentDescription = "播放视频",
-                                tint = MaterialTheme.colorScheme.onPrimary
-                            )
-                        }
-                        Spacer(modifier = Modifier.width(14.dp))
-                        Column {
-                            Text(
-                                text = "视频文件 - 点击播放",
-                                style = MaterialTheme.typography.titleSmall,
-                                fontWeight = FontWeight.SemiBold
-                            )
-                            Text(
-                                text = File(absolutePath).name,
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-                    }
-                }
-
-                ContentType.AUDIO -> {
-                    AudioPlayerBar(audioPath = absolutePath)
-                }
-
-                ContentType.FILE -> {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .size(38.dp)
-                                .clip(CircleShape)
-                                .background(MaterialTheme.colorScheme.tertiaryContainer),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Icon(
-                                Icons.Rounded.InsertDriveFile,
-                                contentDescription = "文件",
-                                modifier = Modifier.size(18.dp),
-                                tint = MaterialTheme.colorScheme.tertiary
-                            )
-                        }
-                        Spacer(modifier = Modifier.width(12.dp))
-                        Text(
-                            text = File(absolutePath).name,
-                            style = MaterialTheme.typography.bodyMedium
-                        )
-                    }
-                }
-            }
-                }
-                if (onToggleMark != null) {
-                    Box(
-                        modifier = Modifier
-                            .size(32.dp)
-                            .clickable(
-                                indication = null,
-                                interactionSource = remember { MutableInteractionSource() }
-                            ) { onToggleMark() },
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Icon(
-                            if (item.isMarked) Icons.Rounded.Star else Icons.Rounded.StarBorder,
-                            contentDescription = "标记",
-                            modifier = Modifier.size(20.dp),
-                            tint = if (item.isMarked) markColor
-                                   else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f)
-                        )
-                    }
-                }
-            }
-
-            Row(
-                modifier = Modifier.fillMaxWidth().padding(top = 10.dp),
-                horizontalArrangement = Arrangement.End
-            ) {
-                Row {
-                    if (canMoveUp) {
-                        Box(
-                            modifier = Modifier
-                                .clickable(indication = null, interactionSource = remember { MutableInteractionSource() }, onClick = onMoveUp)
-                                .padding(horizontal = 8.dp, vertical = 4.dp),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Text("上移", fontSize = 11.sp, color = MaterialTheme.colorScheme.primary)
-                        }
-                    }
-                    if (canMoveDown) {
-                        Box(
-                            modifier = Modifier
-                                .clickable(indication = null, interactionSource = remember { MutableInteractionSource() }, onClick = onMoveDown)
-                                .padding(horizontal = 8.dp, vertical = 4.dp),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Text("下移", fontSize = 11.sp, color = MaterialTheme.colorScheme.primary)
-                        }
-                    }
-                }
-                Spacer(modifier = Modifier.weight(1f))
-                if (onEditContent != null) {
-                    Box(
-                        modifier = Modifier
-                            .clickable(indication = null, interactionSource = remember { MutableInteractionSource() }, onClick = onEditContent)
-                            .padding(horizontal = 8.dp, vertical = 4.dp),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Text("编辑", fontSize = 11.sp, color = MaterialTheme.colorScheme.primary)
-                    }
-                }
-                Box(
-                    modifier = Modifier
-                        .clickable(indication = null, interactionSource = remember { MutableInteractionSource() }, onClick = { showDeleteConfirm = true })
-                        .padding(horizontal = 8.dp, vertical = 4.dp),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Text("删除", fontSize = 11.sp, color = MaterialTheme.colorScheme.error)
-                }
-            }
-        }
-    }
-
 }
 
 /**
@@ -1829,7 +1448,7 @@ fun AddChapterDialogContent(
             .widthIn(max = 380.dp)
             .padding(24.dp),
         shape = RoundedCornerShape(28.dp),
-        color = Color.White,
+        color = MaterialTheme.colorScheme.surface,
         tonalElevation = 0.dp,
         shadowElevation = 0.dp
     ) {
@@ -1942,7 +1561,7 @@ fun AudioRecorderDialogContent(
             .widthIn(max = 360.dp)
             .padding(24.dp),
         shape = RoundedCornerShape(28.dp),
-        color = Color.White,
+        color = MaterialTheme.colorScheme.surface,
         tonalElevation = 0.dp,
         shadowElevation = 0.dp
     ) {
@@ -2154,7 +1773,7 @@ fun EditTextDialogContent(
             .widthIn(max = 380.dp)
             .padding(24.dp),
         shape = RoundedCornerShape(28.dp),
-        color = Color.White,
+        color = MaterialTheme.colorScheme.surface,
         tonalElevation = 0.dp,
         shadowElevation = 0.dp
     ) {
@@ -2202,125 +1821,6 @@ fun EditTextDialogContent(
                     colors = ButtonDefaults.buttonColors(containerColor = themeColor),
                     shape = RoundedCornerShape(12.dp)
                 ) { Text("保存") }
-            }
-        }
-    }
-}
-
-/**
- * 内建音频播放条 — 在线播放录音/音频文件
- */
-@Composable
-fun AudioPlayerBar(audioPath: String) {
-    val file = File(audioPath)
-    var isPlaying by remember { mutableStateOf(false) }
-    var currentMs by remember { mutableIntStateOf(0) }
-    var durationMs by remember { mutableIntStateOf(0) }
-    val mediaPlayer = remember { MediaPlayer() }
-
-    LaunchedEffect(audioPath) {
-        try {
-            mediaPlayer.reset()
-            mediaPlayer.setDataSource(audioPath)
-            mediaPlayer.prepare()
-            durationMs = mediaPlayer.duration
-            currentMs = 0
-            isPlaying = false
-        } catch (_: Exception) {
-            durationMs = 0
-        }
-    }
-
-    LaunchedEffect(isPlaying) {
-        if (isPlaying) {
-            while (mediaPlayer.isPlaying) {
-                currentMs = mediaPlayer.currentPosition
-                kotlinx.coroutines.delay(200)
-            }
-            isPlaying = false
-            currentMs = mediaPlayer.currentPosition
-        }
-    }
-
-    DisposableEffect(Unit) {
-        onDispose { mediaPlayer.release() }
-    }
-
-    val progress = if (durationMs > 0) currentMs.toFloat() / durationMs.toFloat() else 0f
-
-    val fmt: (Int) -> String = { ms ->
-        val s = ms / 1000
-        "${s / 60}:${(s % 60).toString().padStart(2, '0')}"
-    }
-
-    Column(modifier = Modifier.fillMaxWidth()) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Box(
-                modifier = Modifier
-                    .size(40.dp)
-                    .clip(CircleShape)
-                    .background(MaterialTheme.colorScheme.secondaryContainer)
-                    .clickable(
-                        indication = null,
-                        interactionSource = remember { MutableInteractionSource() }
-                    ) {
-                        if (isPlaying) {
-                            mediaPlayer.pause()
-                            isPlaying = false
-                            currentMs = mediaPlayer.currentPosition
-                        } else {
-                            if (currentMs >= durationMs && durationMs > 0) {
-                                mediaPlayer.seekTo(0)
-                                currentMs = 0
-                            }
-                            mediaPlayer.start()
-                            isPlaying = true
-                        }
-                    },
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(
-                    if (isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
-                    contentDescription = if (isPlaying) "暂停" else "播放",
-                    modifier = Modifier.size(22.dp),
-                    tint = MaterialTheme.colorScheme.secondary
-                )
-            }
-            Spacer(modifier = Modifier.width(10.dp))
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = file.name,
-                    style = MaterialTheme.typography.bodyMedium,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-                Spacer(modifier = Modifier.height(4.dp))
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(
-                        text = fmt(currentMs),
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                    Spacer(modifier = Modifier.weight(1f))
-                    LinearProgressIndicator(
-                        progress = { progress },
-                        modifier = Modifier
-                            .weight(3f)
-                            .height(3.dp)
-                            .clip(RoundedCornerShape(2.dp)),
-                        color = MaterialTheme.colorScheme.secondary,
-                        trackColor = MaterialTheme.colorScheme.surfaceVariant,
-                    )
-                    Spacer(modifier = Modifier.weight(1f))
-                    Text(
-                        text = fmt(durationMs),
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
             }
         }
     }
@@ -2392,9 +1892,9 @@ fun DeleteConfirmOverlay(
     val animProgress = remember { Animatable(0f) }
     LaunchedEffect(visible) {
         if (visible) {
-            animProgress.animateTo(1f, spring(dampingRatio = 0.45f, stiffness = 350f))
+            animProgress.animateTo(1f, CenterEnterSpec)
         } else {
-            animProgress.animateTo(0f, spring(dampingRatio = 0.7f, stiffness = 500f))
+            animProgress.animateTo(0f, CenterExitSpec)
         }
     }
     val v = animProgress.value
@@ -2454,7 +1954,7 @@ fun DeleteConfirmContent(
             .heightIn(min = 280.dp)
             .padding(24.dp),
         shape = RoundedCornerShape(28.dp),
-        color = Color.White,
+        color = MaterialTheme.colorScheme.surface,
         tonalElevation = 0.dp,
         shadowElevation = 0.dp
     ) {

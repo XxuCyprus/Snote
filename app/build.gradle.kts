@@ -20,10 +20,12 @@ android {
 
     defaultConfig {
         applicationId = "com.snote.app"
-        minSdk = 26
+        // 数据存储在公共目录 Documents/Snote/ 需要「所有文件访问」权限（API 30+），
+        // API 26-29 无法授予该权限、无法保证数据落盘，因此最低支持到 Android 11
+        minSdk = 30
         targetSdk = 34
-        versionCode = 19
-        versionName = "5.1.4"
+        versionCode = 20
+        versionName = "5.2.0"
     }
 
     signingConfigs {

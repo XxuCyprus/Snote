@@ -26,6 +26,8 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import com.snote.app.ui.anim.pressScale
+import com.snote.app.ui.anim.staggerIn
 import com.snote.app.ui.theme.LocalSnoteGradientColors
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -51,11 +53,11 @@ fun MainScreen(
         onDispose { mainLifecycleOwner.lifecycle.removeObserver(observer) }
     }
 
-    // 四张卡片的入场动画 stagger
-    val visible1 by animateFloatAsState(1f, tween(400, easing = FastOutSlowInEasing), label = "v1")
-    val visible2 by animateFloatAsState(1f, tween(400, 80, FastOutSlowInEasing), label = "v2")
-    val visible3 by animateFloatAsState(1f, tween(400, 160, FastOutSlowInEasing), label = "v3")
-    val visible4 by animateFloatAsState(1f, tween(400, 240, FastOutSlowInEasing), label = "v4")
+    // 四张卡片的入场动画 stagger — 真实的逐个弹性浮现
+    val cardProgress = remember { List(4) { Animatable(0f) } }
+    LaunchedEffect(Unit) {
+        staggerIn(cardProgress)
+    }
 
     Scaffold(
         topBar = {
@@ -110,7 +112,7 @@ fun MainScreen(
                         badge = null,
                         colors = listOf(LocalSnoteGradientColors.current.start, LocalSnoteGradientColors.current.end),
                         onClick = { viewModel.prepareNextQuote(); onMyNotesClick() },
-                        progress = visible1
+                        progress = cardProgress[0].value
                     )
                     ModuleCard(
                         modifier = Modifier.weight(1f).fillMaxHeight(),
@@ -120,7 +122,7 @@ fun MainScreen(
                         badge = if (unfinishedCount > 0) "$unfinishedCount" else null,
                         colors = listOf(Color(0xFF2E7D32), Color(0xFF43A047)),
                         onClick = { viewModel.prepareNextQuote(); onTodoClick() },
-                        progress = visible2
+                        progress = cardProgress[1].value
                     )
                 }
                 Row(
@@ -135,7 +137,7 @@ fun MainScreen(
                         badge = null,
                         colors = listOf(Color(0xFFE65100), Color(0xFFFF7043)),
                         onClick = { viewModel.prepareNextQuote(); onStatsClick() },
-                        progress = visible3
+                        progress = cardProgress[2].value
                     )
                     ModuleCard(
                         modifier = Modifier.weight(1f).fillMaxHeight(),
@@ -145,7 +147,7 @@ fun MainScreen(
                         badge = null,
                         colors = listOf(Color(0xFF7B1FA2), Color(0xFFAB47BC)),
                         onClick = { viewModel.prepareNextQuote(); onCountdownClick() },
-                        progress = visible4
+                        progress = cardProgress[3].value
                     )
                 }
             }
@@ -174,37 +176,26 @@ private fun ModuleCard(
     onClick: () -> Unit,
     progress: Float
 ) {
-    var pressed by remember { mutableStateOf(false) }
-    val scale = if (pressed) 0.95f else 1f
+    val interactionSource = remember { MutableInteractionSource() }
 
     Card(
         modifier = modifier
+            .pressScale(interactionSource)
             .graphicsLayer {
                 alpha = progress
-                scaleX = scale
-                scaleY = scale
                 translationY = (1f - progress) * 30f
             }
             .clickable(
                 indication = null,
-                interactionSource = remember { MutableInteractionSource() }
-            ) {
-                pressed = true
-                onClick()
-            },
+                interactionSource = interactionSource,
+                onClick = onClick
+            ),
         shape = RoundedCornerShape(20.dp),
         colors = CardDefaults.cardColors(
             containerColor = MaterialTheme.colorScheme.surface
         ),
         elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
     ) {
-        LaunchedEffect(pressed) {
-            if (pressed) {
-                kotlinx.coroutines.delay(150)
-                pressed = false
-            }
-        }
-
         Box(modifier = Modifier.fillMaxSize()) {
             Box(
                 modifier = Modifier

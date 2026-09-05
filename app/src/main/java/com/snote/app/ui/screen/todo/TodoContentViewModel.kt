@@ -89,12 +89,13 @@ class TodoContentViewModel @Inject constructor(
         try {
             val dataDir = java.io.File(appDataManager.getDataDirPath())
             if (!dataDir.exists()) dataDir.mkdirs()
-            val todoDir = java.io.File(dataDir, "todos")
-            if (!todoDir.exists()) todoDir.mkdirs()
+            // 与导入音频保持一致：存入 todos/audio/ 子目录
+            val audioDir = java.io.File(dataDir, "todos/audio")
+            if (!audioDir.exists()) audioDir.mkdirs()
             val timestamp = java.text.SimpleDateFormat("yyyy-MM-dd_HHmmss", java.util.Locale.getDefault()).format(java.util.Date())
             val fileName = "audio_$timestamp.m4a"
-            val file = java.io.File(todoDir, fileName)
-            currentRecordingPath = "todos/$fileName"
+            val file = java.io.File(audioDir, fileName)
+            currentRecordingPath = "todos/audio/$fileName"
 
             @Suppress("DEPRECATION")
             mediaRecorder = MediaRecorder().apply {
@@ -153,9 +154,7 @@ class TodoContentViewModel @Inject constructor(
         }
         currentRecordingPath = null
         _showRecorderDialog.value = false
-    }
-
-    fun saveRecording() {
+    }    fun saveRecording() {
         val path = currentRecordingPath ?: return
         viewModelScope.launch {
             val item = ContentItem(type = ContentType.AUDIO, content = path, order = _items.value.size)

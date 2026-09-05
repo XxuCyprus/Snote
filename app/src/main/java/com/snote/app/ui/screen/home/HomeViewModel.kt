@@ -1,12 +1,10 @@
 package com.snote.app.ui.screen.home
 
-import android.os.Build
 import androidx.compose.runtime.Stable
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.snote.app.data.model.Notebook
 import com.snote.app.data.repository.DataRepository
-import com.snote.app.data.storage.AppDataManager
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -17,8 +15,7 @@ import javax.inject.Inject
 @Stable
 @HiltViewModel
 class HomeViewModel @Inject constructor(
-    private val repository: DataRepository,
-    private val appDataManager: AppDataManager
+    private val repository: DataRepository
 ) : ViewModel() {
 
     private val _notebooks = MutableStateFlow<List<Notebook>>(emptyList())
@@ -44,24 +41,16 @@ class HomeViewModel @Inject constructor(
     private val _editingNotebook = MutableStateFlow<Notebook?>(null)
     val editingNotebook: StateFlow<Notebook?> = _editingNotebook.asStateFlow()
 
-    // 是否需要请求存储权限弹窗
-    private val _showStoragePermissionDialog = MutableStateFlow(false)
-    val showStoragePermissionDialog: StateFlow<Boolean> = _showStoragePermissionDialog.asStateFlow()
-
-    // 记录初始化时的权限状态，用于 ON_RESUME 时检测权限变更
-    private var hadStoragePermission = false
     private var hasRunRecovery = false  // 确保恢复只运行一次
 
     init {
-        hadStoragePermission = repository.hasFullStorageAccess()
         loadData()
     }
 
     private fun loadData() {
         viewModelScope.launch {
             _isLoading.value = true
-            repository.reinitialize()  // 确保数据目录正确（适应权限变化）
-            repository.initializeDataDir()
+            repository.initializeDataDir()  // 每次都与磁盘同步（文件夹被删则数据清空）
             _notebooks.value = repository.getAllNotebooks()
             _isLoading.value = false
 
@@ -73,41 +62,20 @@ class HomeViewModel @Inject constructor(
                     _notebooks.value = repository.getAllNotebooks()
                 }
             }
-
-            // 检测是否需要存储权限
-            if (needsStoragePermission()) {
-                _showStoragePermissionDialog.value = true
-            }
         }
     }
 
     /**
      * Activity ON_RESUME 时调用。
-     * 检测权限是否在设置页面中被授予，如果是则强制重新加载数据。
-     * 检测权限是否被撤销，如果是则紧急保存数据。
+     * 每次回到前台都与磁盘重新同步：如果用户在系统文件管理器中删除了
+     * Documents/Snote/ 文件夹，这里会把内存中的笔记本列表清空，
+     * 保证磁盘上的文件夹就是数据的唯一事实来源。
      */
     fun onAppResume() {
-        val hasPerm = repository.hasFullStorageAccess()
-        if (!hadStoragePermission && hasPerm) {
-            // 权限从无→有：合并 pending 数据到主文件，重新加载
-            hadStoragePermission = true
-            viewModelScope.launch {
-                repository.mergeAndSwitchToExternal()
-                repository.reinitialize()
-                repository.initializeDataDir()
-                _notebooks.value = repository.getAllNotebooks()
-                _showStoragePermissionDialog.value = false
-            }
-        } else if (hadStoragePermission && !hasPerm) {
-            // 权限从有→无：紧急保存当前数据到内部存储
-            hadStoragePermission = false
-            viewModelScope.launch {
-                repository.emergencyBackupToInternal()
-                _showStoragePermissionDialog.value = true
-            }
+        viewModelScope.launch {
+            repository.initializeDataDir()
+            _notebooks.value = repository.getAllNotebooks()
         }
-        hadStoragePermission = hasPerm
-        refresh()
     }
 
     fun refresh() {
@@ -124,8 +92,6 @@ class HomeViewModel @Inject constructor(
 
     fun showCreateDialog() { _showCreateDialog.value = true }
     fun hideCreateDialog() { _showCreateDialog.value = false }
-
-    fun dismissStoragePermissionDialog() { _showStoragePermissionDialog.value = false }
 
     fun createNotebook(title: String, description: String) {
         viewModelScope.launch {
@@ -166,17 +132,5 @@ class HomeViewModel @Inject constructor(
     private object ScrollState {
         var position = 0
         var offset = 0
-    }
-
-    /**
-     * 是否需要请求"所有文件访问"权限（API 30+）
-     */
-    private fun needsStoragePermission(): Boolean {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) return false
-        if (appDataManager.hasFullStorageAccess()) return false
-        // 检查是否存在旧安装遗留的数据文件（无权限时读不到，但可判断文件存在性）
-        val dataFile = java.io.File(appDataManager.dataDir, "snote_data.json")
-        if (_notebooks.value.isEmpty() && dataFile.exists()) return true
-        return false
     }
 }

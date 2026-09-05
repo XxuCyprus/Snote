@@ -34,6 +34,9 @@ fun SearchScreen(
     val hasSearched by viewModel.hasSearched.collectAsState()
     val activeFilters by viewModel.activeFilters.collectAsState()
 
+    // 筛选在组合期计算一次，供空态判断与列表共用
+    val filteredResults = results.filter { it.matchType in activeFilters }
+
     Scaffold(
         topBar = {
             TopAppBar(
@@ -92,7 +95,7 @@ fun SearchScreen(
                     )
                 }
             }
-        } else if (results.isEmpty()) {
+        } else if (filteredResults.isEmpty()) {
             Box(
                 modifier = Modifier
                     .fillMaxSize()
@@ -130,7 +133,7 @@ fun SearchScreen(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Text(
-                            text = "找到 ${results.size} 条结果",
+                            text = "找到 ${filteredResults.size} 条结果",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.primary
                         )
@@ -145,7 +148,7 @@ fun SearchScreen(
                                 )
                             },
                             colors = FilterChipDefaults.filterChipColors(
-                                containerColor = Color.White,
+                                containerColor = MaterialTheme.colorScheme.surface,
                                 selectedContainerColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.12f),
                                 labelColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f),
                                 selectedLabelColor = MaterialTheme.colorScheme.primary
@@ -170,7 +173,7 @@ fun SearchScreen(
                                 )
                             },
                             colors = FilterChipDefaults.filterChipColors(
-                                containerColor = Color.White,
+                                containerColor = MaterialTheme.colorScheme.surface,
                                 selectedContainerColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.12f),
                                 labelColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f),
                                 selectedLabelColor = MaterialTheme.colorScheme.primary
@@ -195,7 +198,7 @@ fun SearchScreen(
                                 )
                             },
                             colors = FilterChipDefaults.filterChipColors(
-                                containerColor = Color.White,
+                                containerColor = MaterialTheme.colorScheme.surface,
                                 selectedContainerColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.12f),
                                 labelColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f),
                                 selectedLabelColor = MaterialTheme.colorScheme.primary
@@ -212,8 +215,6 @@ fun SearchScreen(
                     }
                     Spacer(modifier = Modifier.height(6.dp))
                 }
-
-                val filteredResults = results.filter { it.matchType in activeFilters }
 
                 itemsIndexed(
                     items = filteredResults,
@@ -266,7 +267,7 @@ fun SearchResultCard(
                         )
                     },
                     colors = AssistChipDefaults.assistChipColors(
-                        containerColor = Color.White
+                        containerColor = MaterialTheme.colorScheme.surface
                     ),
                     border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary),
                     shape = RoundedCornerShape(50),

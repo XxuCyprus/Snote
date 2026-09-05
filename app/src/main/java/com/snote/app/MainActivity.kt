@@ -85,10 +85,7 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun checkPermission(): Boolean {
-        return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-            Environment.isExternalStorageManager()
-        } else {
-            true
-        }
+        // minSdk 30，只有「所有文件访问」一种权限模型
+        return Environment.isExternalStorageManager()
     }
 }

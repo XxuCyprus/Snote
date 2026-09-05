@@ -68,6 +68,9 @@ class FocusStatsViewModel @Inject constructor(
 
     private fun loadDataForDate(date: String) {
         viewModelScope.launch {
+            // 确保笔记本数据已加载（否则从仪表盘直接进入本页时，
+            // 图例会显示 notebookId 而不是笔记本名称）
+            dataRepository.initializeDataDir()
             studyTimeRepository.loadRecords()
             val records = studyTimeRepository.getAllRecords().filter { it.date == date }
 

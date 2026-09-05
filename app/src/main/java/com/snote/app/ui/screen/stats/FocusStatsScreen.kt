@@ -25,9 +25,12 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
+import com.snote.app.ui.anim.CenterEnterSpec
+import com.snote.app.ui.anim.CenterExitSpec
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
+import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -41,6 +44,7 @@ fun FocusStatsScreen(
     val isEmpty by viewModel.isEmpty.collectAsState()
     val selectedDate by viewModel.selectedDate.collectAsState()
     val dateDisplay = viewModel.selectedDateDisplay
+    val isToday = selectedDate == LocalDate.now().toString()
 
     var showDatePicker by remember { mutableStateOf(false) }
     val datePickerState = rememberDatePickerState(
@@ -53,10 +57,7 @@ fun FocusStatsScreen(
     val animationProgress = remember { Animatable(0f) }
     LaunchedEffect(slices) {
         animationProgress.snapTo(0f)
-        animationProgress.animateTo(
-            1f,
-            animationSpec = tween(durationMillis = 800, easing = FastOutSlowInEasing)
-        )
+        animationProgress.animateTo(1f, spring(dampingRatio = 0.85f, stiffness = 250f))
     }
 
     Scaffold(
@@ -82,7 +83,7 @@ fun FocusStatsScreen(
         ) {
             Spacer(modifier = Modifier.height(16.dp))
             Text(
-                text = "今日学习时长",
+                text = if (isToday) "今日学习时长" else "当日学习时长",
                 style = MaterialTheme.typography.titleMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
@@ -131,7 +132,7 @@ fun FocusStatsScreen(
                 )
                 Spacer(modifier = Modifier.height(16.dp))
                 Text(
-                    text = "今天还没有学习记录",
+                    text = if (isToday) "今天还没有学习记录" else "这一天还没有学习记录",
                     style = MaterialTheme.typography.bodyLarge,
                     color = MaterialTheme.colorScheme.primary
                 )
@@ -222,14 +223,16 @@ fun FocusStatsScreen(
         var shouldConfirm by remember { mutableStateOf(false) }
 
         LaunchedEffect(Unit) {
-            animProgress.animateTo(1f, spring(dampingRatio = 0.5f, stiffness = 400f))
+            animProgress.animateTo(1f, CenterEnterSpec)
         }
         LaunchedEffect(isVisible) {
             if (!isVisible) {
-                animProgress.animateTo(0f, spring(dampingRatio = 0.7f, stiffness = 500f))
+                animProgress.animateTo(0f, CenterExitSpec)
                 if (shouldConfirm) {
                     datePickerState.selectedDateMillis?.let { millis ->
-                        val date = Instant.ofEpochMilli(millis).atZone(ZoneId.systemDefault()).toLocalDate().toString()
+                        // DatePicker 内部使用 UTC 语义，确认时也按 UTC 转日期，
+                        // 避免负偏移时区下日期回退一天
+                        val date = Instant.ofEpochMilli(millis).atZone(ZoneOffset.UTC).toLocalDate().toString()
                         viewModel.setDate(date)
                     }
                 }
@@ -256,7 +259,7 @@ fun FocusStatsScreen(
                     Surface(
                         modifier = Modifier.widthIn(max = 352.dp).heightIn(max = 560.dp),
                         shape = RoundedCornerShape(28.dp),
-                        color = Color.White,
+                        color = MaterialTheme.colorScheme.surface,
                         tonalElevation = 0.dp,
                         shadowElevation = 0.dp
                     ) {
@@ -265,7 +268,7 @@ fun FocusStatsScreen(
                                 DatePicker(
                                     state = datePickerState,
                                     colors = DatePickerDefaults.colors(
-                                        containerColor = Color.White,
+                                        containerColor = MaterialTheme.colorScheme.surface,
                                         headlineContentColor = MaterialTheme.colorScheme.primary,
                                         titleContentColor = MaterialTheme.colorScheme.primary,
                                         navigationContentColor = MaterialTheme.colorScheme.primary

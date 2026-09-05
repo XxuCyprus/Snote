@@ -1,6 +1,5 @@
 package com.snote.app.ui.screen.home
 
-import android.graphics.Color
 import android.graphics.drawable.GradientDrawable
 import android.view.LayoutInflater
 import android.view.View
@@ -8,10 +7,13 @@ import android.view.ViewGroup
 import android.widget.*
 import androidx.recyclerview.widget.RecyclerView
 import com.snote.app.R
+import com.snote.app.data.model.Chapter
 import com.snote.app.data.model.Notebook
 
 class NotebookAdapter(
     private val primaryColor: Int,
+    private val surfaceColor: Int,
+    private val onSurfaceColor: Int,
     private val onClick: (Notebook) -> Unit,
     private val onEdit: (Notebook) -> Unit,
     private val onDelete: (Notebook) -> Unit
@@ -24,7 +26,7 @@ class NotebookAdapter(
         notifyDataSetChanged()
     }
 
-    // 浅色背景 + 对应深色图标：9种配色
+    // 浅色背景 + 对应深色图标：10种配色
     private val bgColors = intArrayOf(
         0xFFEDE7F6.toInt(), // 浅紫
         0xFFE3F2FD.toInt(), // 浅蓝
@@ -74,6 +76,11 @@ class NotebookAdapter(
         private val btnDelete: FrameLayout = itemView.findViewById(R.id.btnDeleteNotebook)
 
         fun bind(notebook: Notebook) {
+            // 暗色主题下卡片底色/文字色跟随主题
+            itemView.setBackgroundColor(surfaceColor)
+            tvTitle.setTextColor(onSurfaceColor)
+            tvDesc.setTextColor(onSurfaceColor)
+            tvChapterCount.setTextColor(primaryColor)
             gradientBar.setBackgroundColor(primaryColor)
             tvTitle.text = notebook.title
 
@@ -84,7 +91,7 @@ class NotebookAdapter(
                 tvDesc.visibility = View.GONE
             }
 
-            tvChapterCount.text = "${notebook.chapters.size} 个章节"
+            tvChapterCount.text = "${countChaptersDeep(notebook.chapters)} 个章节"
 
             // 基于笔记本ID确定性分配颜色
             val idx = Math.abs(notebook.id.hashCode()) % bgColors.size
@@ -103,5 +110,9 @@ class NotebookAdapter(
             btnEdit.setOnClickListener { onEdit(notebook) }
             btnDelete.setOnClickListener { onDelete(notebook) }
         }
+    }
+
+    private fun countChaptersDeep(chapters: List<Chapter>): Int {
+        return chapters.sumOf { 1 + countChaptersDeep(it.children) }
     }
 }

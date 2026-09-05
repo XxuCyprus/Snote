@@ -1,10 +1,9 @@
 package com.snote.app.ui.screen.todo
 
-import android.graphics.BitmapFactory
-import android.graphics.Color
+import android.content.Context
+import android.graphics.Bitmap
 import android.graphics.drawable.GradientDrawable
 import android.media.MediaPlayer
-import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.view.LayoutInflater
@@ -15,10 +14,15 @@ import androidx.recyclerview.widget.RecyclerView
 import com.snote.app.R
 import com.snote.app.data.model.ContentItem
 import com.snote.app.data.model.ContentType
+import com.snote.app.ui.screen.reader.ContentItemAdapter
 import java.io.File
 
 class TodoItemAdapter(
     private val themeColor: Int,
+    private val surfaceColor: Int,
+    private val onSurfaceColor: Int,
+    private val onSurfaceVariantColor: Int,
+    private val appContext: Context,
     private val getAbsolutePath: (String) -> String,
     private val onDelete: (String) -> Unit,
     private val onToggleComplete: (String) -> Unit,
@@ -90,7 +94,10 @@ class TodoItemAdapter(
 
         try {
             val file = File(path)
-            if (!file.exists()) return
+            if (!file.exists()) {
+                Toast.makeText(appContext, "音频文件不存在", Toast.LENGTH_SHORT).show()
+                return
+            }
             mediaPlayer = MediaPlayer().apply {
                 setDataSource(path)
                 prepare()
@@ -152,6 +159,7 @@ class TodoItemAdapter(
     inner class HeaderVH(itemView: View) : RecyclerView.ViewHolder(itemView) {
         fun bind(title: String) {
             (itemView as TextView).text = title
+            (itemView as TextView).setTextColor(onSurfaceColor)
             itemView.setPadding(0, 24, 0, 8)
             (itemView as TextView).textSize = 22f
             (itemView as TextView).setTypeface(null, android.graphics.Typeface.BOLD)
@@ -191,6 +199,20 @@ class TodoItemAdapter(
         }
 
         fun bind(item: ContentItem, position: Int) {
+            // 暗色主题下卡片底色/文字色跟随主题
+            cardRoot.setBackgroundColor(surfaceColor)
+            tvText.setTextColor(onSurfaceColor)
+            tvVideoName.setTextColor(onSurfaceColor)
+            tvAudioName.setTextColor(onSurfaceColor)
+            tvAudioCurrent.setTextColor(onSurfaceVariantColor)
+            tvAudioTotal.setTextColor(onSurfaceVariantColor)
+            tvFileName.setTextColor(onSurfaceColor)
+            (btnMoveUp.getChildAt(0) as TextView).setTextColor(onSurfaceVariantColor)
+            (btnMoveDown.getChildAt(0) as TextView).setTextColor(onSurfaceVariantColor)
+            (btnEdit.getChildAt(0) as TextView).setTextColor(themeColor)
+            (btnSaveToGallery.getChildAt(0) as TextView).setTextColor(0xFF4CAF50.toInt())
+            (btnDelete.getChildAt(0) as TextView).setTextColor(0xFFB3261E.toInt())
+
             if (item.type != lastContentType) {
                 tvText.visibility = View.GONE
                 imgContent.visibility = View.GONE
@@ -215,9 +237,9 @@ class TodoItemAdapter(
                     imgContent.visibility = View.VISIBLE
                     val path = getAbsolutePath(item.content)
                     try {
-                        val opts = BitmapFactory.Options().apply { inPreferredConfig = android.graphics.Bitmap.Config.ARGB_8888 }
-                        val bmp = BitmapFactory.decodeFile(path, opts)
+                        val bmp = ContentItemAdapter.decodeScaled(path)
                         if (bmp != null) imgContent.setImageBitmap(bmp)
+                        else imgContent.setImageResource(android.R.drawable.ic_menu_report_image)
                     } catch (_: Exception) {
                         imgContent.setImageResource(android.R.drawable.ic_menu_report_image)
                     }
@@ -265,9 +287,6 @@ class TodoItemAdapter(
             )
             imgCheck.clearColorFilter()
             btnCheck.setOnClickListener { onToggleComplete(item.id) }
-
-            // Background
-            cardRoot.setBackgroundColor(Color.WHITE)
 
             // Move buttons
             btnMoveUp.visibility = if (position > 0) View.VISIBLE else View.GONE

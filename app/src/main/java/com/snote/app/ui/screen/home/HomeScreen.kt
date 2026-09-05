@@ -49,6 +49,9 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import com.snote.app.data.model.Notebook
+import com.snote.app.ui.anim.OverlayEnterSpec
+import com.snote.app.ui.anim.OverlayExitSpec
+import com.snote.app.ui.anim.pressScale
 import com.snote.app.ui.theme.*
 import com.snote.app.ui.screen.reader.DeleteConfirmOverlay
 
@@ -71,7 +74,6 @@ fun HomeScreen(
     val showCreateDialog by viewModel.showCreateDialog.collectAsState()
     val showEditDialog by viewModel.showEditDialog.collectAsState()
     val editingNotebook by viewModel.editingNotebook.collectAsState()
-    val showStoragePermDialog by viewModel.showStoragePermissionDialog.collectAsState()
     val context = LocalContext.current
     var fabBounds by remember { mutableStateOf(Rect.Zero) }
     var homeRecyclerView by remember { mutableStateOf<RecyclerView?>(null) }
@@ -102,9 +104,9 @@ fun HomeScreen(
     val dialogVisible = showCreateDialog || showEditDialog
     LaunchedEffect(dialogVisible) {
         if (dialogVisible) {
-            animProgress.animateTo(1f, spring(dampingRatio = 0.6f, stiffness = 450f))
+            animProgress.animateTo(1f, OverlayEnterSpec)
         } else {
-            animProgress.animateTo(0f, spring(dampingRatio = 0.7f, stiffness = 350f))
+            animProgress.animateTo(0f, OverlayExitSpec)
         }
     }
 
@@ -112,9 +114,9 @@ fun HomeScreen(
     val deleteAnimProgress = remember { Animatable(1f) }
     LaunchedEffect(deleteTarget != null) {
         if (deleteTarget != null) {
-            deleteAnimProgress.animateTo(0f, spring(dampingRatio = 0.6f, stiffness = 450f))
+            deleteAnimProgress.animateTo(0f, OverlayEnterSpec)
         } else {
-            deleteAnimProgress.animateTo(1f, spring(dampingRatio = 0.65f, stiffness = 400f))
+            deleteAnimProgress.animateTo(1f, OverlayExitSpec)
         }
     }
 
@@ -197,9 +199,13 @@ fun HomeScreen(
             )
         } else {
             val primaryColor = MaterialTheme.colorScheme.primary.toArgb()
-            val notebookAdapter = remember(primaryColor) {
+            val surfaceColor = MaterialTheme.colorScheme.surface.toArgb()
+            val onSurfaceColor = MaterialTheme.colorScheme.onSurface.toArgb()
+            val notebookAdapter = remember(primaryColor, surfaceColor, onSurfaceColor) {
                 NotebookAdapter(
                     primaryColor = primaryColor,
+                    surfaceColor = surfaceColor,
+                    onSurfaceColor = onSurfaceColor,
                     onClick = { notebook ->
                         val chapterId = viewModel.getLastReadChapterId(notebook.id)
                         onNotebookClick(notebook.id, chapterId)
@@ -210,7 +216,7 @@ fun HomeScreen(
             }
 
             // 提交数据 + 恢复滚动（从 SharedPreferences 读取，跨一切生命周期持久）
-            LaunchedEffect(homeRecyclerView, notebooks) {
+            LaunchedEffect(homeRecyclerView, notebooks, notebookAdapter) {
                 if (notebooks.isNotEmpty()) {
                     notebookAdapter.submitList(notebooks)
                     val savedPos = prefs.getInt("scroll_pos", 0)
@@ -254,6 +260,10 @@ fun HomeScreen(
                             }
                         })
                     }
+                },
+                update = { rv ->
+                    // 主题色变化会重建 adapter 实例，这里重新挂接
+                    if (rv.adapter != notebookAdapter) rv.adapter = notebookAdapter
                 }
             )
 
@@ -302,42 +312,6 @@ fun HomeScreen(
                 else -> {}
             }
         }
-    }
-
-    // 存储权限弹窗 - 一键跳转系统设置
-    if (showStoragePermDialog) {
-        AlertDialog(
-            onDismissRequest = { viewModel.dismissStoragePermissionDialog() },
-            icon = { Icon(Icons.Rounded.Folder, contentDescription = null) },
-            title = { Text("需要存储权限") },
-            text = {
-                Text(
-                    "Snote 将数据存储在 Documents/Snote/ 目录中，以便卸载重装后数据不丢失。" +
-                    "请在接下来的设置页面中授予「所有文件访问权限」。"
-                )
-            },
-            confirmButton = {
-                Button(
-                    onClick = {
-                        viewModel.dismissStoragePermissionDialog()
-                        try {
-                            val intent = Intent(Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION).apply {
-                                data = android.net.Uri.parse("package:${context.packageName}")
-                            }
-                            context.startActivity(intent)
-                        } catch (_: Exception) {}
-                    },
-                    shape = RoundedCornerShape(12.dp)
-                ) {
-                    Text("前往设置")
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { viewModel.dismissStoragePermissionDialog() }) {
-                    Text("稍后再说")
-                }
-            }
-        )
     }
 }
 

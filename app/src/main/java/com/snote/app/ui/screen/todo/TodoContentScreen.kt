@@ -34,6 +34,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalContext
@@ -50,10 +51,15 @@ import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import com.snote.app.data.model.ContentItem
 import com.snote.app.data.model.ContentType
+import com.snote.app.ui.anim.CenterEnterSpec
+import com.snote.app.ui.anim.CenterExitSpec
+import com.snote.app.ui.anim.OverlayEnterSpec
+import com.snote.app.ui.anim.OverlayExitSpec
 import com.snote.app.ui.screen.reader.AddContentDialog
 import com.snote.app.ui.screen.reader.AudioRecorderDialogContent
 import com.snote.app.ui.screen.reader.DeleteConfirmOverlay
 import com.snote.app.ui.screen.reader.EditTextDialogContent
+import com.snote.app.ui.screen.reader.ReaderDialogOverlay
 import java.io.File
 import java.util.UUID
 import kotlinx.coroutines.flow.first
@@ -83,12 +89,11 @@ fun TodoContentScreen(
 
     // FAB-origin animation
     var fabBounds by remember { mutableStateOf(Rect.Zero) }
-    var screenSize by remember { mutableStateOf(IntSize.Zero) }
     val animProgress = remember { Animatable(0f) }
     val isDialogActive = showAddContentDialog || showRecorderDialog
     LaunchedEffect(isDialogActive) {
-        if (isDialogActive) animProgress.animateTo(1f, spring(dampingRatio = 0.6f, stiffness = 450f))
-        else animProgress.animateTo(0f, spring(dampingRatio = 0.7f, stiffness = 350f))
+        if (isDialogActive) animProgress.animateTo(1f, OverlayEnterSpec)
+        else animProgress.animateTo(0f, OverlayExitSpec)
     }
 
     var dialogKind by remember { mutableStateOf<String?>(null) }
@@ -156,20 +161,20 @@ fun TodoContentScreen(
     // 文字编辑动画
     val editAnimProgress = remember { Animatable(0f) }
     LaunchedEffect(editingTextItem) {
-        if (editingTextItem != null) editAnimProgress.animateTo(1f, spring(dampingRatio = 0.45f, stiffness = 350f))
-        else editAnimProgress.animateTo(0f, spring(dampingRatio = 0.7f, stiffness = 500f))
+        if (editingTextItem != null) editAnimProgress.animateTo(1f, CenterEnterSpec)
+        else editAnimProgress.animateTo(0f, CenterExitSpec)
     }
     // 重命名动画
     val renameAnimProgress = remember { Animatable(0f) }
     LaunchedEffect(renamingContentItemId) {
-        if (renamingContentItemId != null) renameAnimProgress.animateTo(1f, spring(dampingRatio = 0.45f, stiffness = 350f))
-        else renameAnimProgress.animateTo(0f, spring(dampingRatio = 0.7f, stiffness = 500f))
+        if (renamingContentItemId != null) renameAnimProgress.animateTo(1f, CenterEnterSpec)
+        else renameAnimProgress.animateTo(0f, CenterExitSpec)
     }
 
     val deleteAnimProgress = remember { Animatable(1f) }
     LaunchedEffect(deleteTargetId != null) {
-        if (deleteTargetId != null) deleteAnimProgress.animateTo(0f, spring(dampingRatio = 0.6f, stiffness = 450f))
-        else deleteAnimProgress.animateTo(1f, spring(dampingRatio = 0.65f, stiffness = 400f))
+        if (deleteTargetId != null) deleteAnimProgress.animateTo(0f, OverlayEnterSpec)
+        else deleteAnimProgress.animateTo(1f, OverlayExitSpec)
     }
 
     LaunchedEffect(videoTargetPath) {
@@ -248,7 +253,6 @@ fun TodoContentScreen(
             Modifier
                 .fillMaxSize()
                 .padding(paddingValues)
-                .onGloballyPositioned { screenSize = it.size }
         ) {
             if (items.isEmpty()) {
                 Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
@@ -264,9 +268,16 @@ fun TodoContentScreen(
                 }
             } else {
                 val currentItems = items
-                val adapter = remember {
+                val surfaceColor = MaterialTheme.colorScheme.surface.toArgb()
+                val onSurfaceColor = MaterialTheme.colorScheme.onSurface.toArgb()
+                val onSurfaceVariantColor = MaterialTheme.colorScheme.onSurfaceVariant.toArgb()
+                val adapter = remember(surfaceColor, onSurfaceColor, onSurfaceVariantColor) {
                     TodoItemAdapter(
                         themeColor = themeColor.hashCode(),
+                        surfaceColor = surfaceColor,
+                        onSurfaceColor = onSurfaceColor,
+                        onSurfaceVariantColor = onSurfaceVariantColor,
+                        appContext = context.applicationContext,
                         getAbsolutePath = { rel -> viewModel.getAbsolutePath(rel) },
                         onDelete = { deleteTargetId = it },
                         onToggleComplete = { viewModel.requestComplete(items.find { ci -> ci.id == it } ?: return@TodoItemAdapter) },
@@ -322,8 +333,8 @@ fun TodoContentScreen(
                         isCompleted = isCompleted
                     )
                 }
-                LaunchedEffect(currentItems) { adapter.submitList(currentItems) }
-                LaunchedEffect(sectionTitle) { adapter.headerTitle = sectionTitle }
+                LaunchedEffect(currentItems, adapter) { adapter.submitList(currentItems) }
+                LaunchedEffect(sectionTitle, adapter) { adapter.headerTitle = sectionTitle }
                 Column(Modifier.fillMaxSize().padding(horizontal = 16.dp)) {
                     AndroidView(
                         modifier = Modifier.weight(1f).clipToBounds(),
@@ -334,6 +345,10 @@ fun TodoContentScreen(
                                 clipToPadding = false; setItemViewCacheSize(10); itemAnimator = null
                                 setPadding(0, 0, 0, px88); this.adapter = adapter
                             }
+                        },
+                        update = { rv ->
+                            // 主题变化会重建 adapter 实例，这里重新挂接
+                            if (rv.adapter != adapter) rv.adapter = adapter
                         }
                     )
                     Spacer(Modifier.height(16.dp))
@@ -356,7 +371,7 @@ fun TodoContentScreen(
         Dialog(onDismissRequest = { viewModel.dismissConfirm() }) {
             Card(
                 shape = RoundedCornerShape(16.dp),
-                colors = CardDefaults.cardColors(containerColor = Color.White),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
                 elevation = CardDefaults.cardElevation(defaultElevation = 8.dp)
             ) {
                 Column(
@@ -378,7 +393,7 @@ fun TodoContentScreen(
                     Spacer(Modifier.height(8.dp))
                     Text(
                         if (isCompleted) "确定要将此项移回未完成列表吗？" else "确定要将此项标记为已完成？",
-                        color = Color.Gray,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                         fontSize = 14.sp
                     )
                     Spacer(Modifier.height(20.dp))
@@ -416,57 +431,45 @@ fun TodoContentScreen(
         onDismiss = { deleteTargetId = null }
     )
 
-    // FAB-origin 覆盖层动画（与笔记模块一致）
+    // FAB-origin 覆盖层动画 — 与笔记模块共用同一套统一覆盖层
     if (isDialogActive || animProgress.value > 0.01f) {
-        val v = animProgress.value
-        val pivotX = if (screenSize.width > 0) fabBounds.center.x / screenSize.width.toFloat() else 0.97f
-        val pivotY = if (screenSize.height > 0) fabBounds.center.y / screenSize.height.toFloat() else 0.98f
-
-        Box(Modifier.fillMaxSize()) {
-            // Scrim
-            Box(Modifier.fillMaxSize().graphicsLayer { alpha = v * 0.5f }.background(Color.Black)
-                .clickable(indication = null, interactionSource = remember { MutableInteractionSource() }) {
-                    when (dialogKind) {
-                        "add" -> viewModel.hideAddContentDialog()
-                        "record" -> if (!isRecording && !recordingCompleted) viewModel.cancelRecording()
-                    }
-                })
-            // Card from FAB pivot
-            Box(
-                Modifier.fillMaxSize().graphicsLayer {
-                    alpha = v; val s = 0.08f + 0.92f * v; scaleX = s; scaleY = s
-                    transformOrigin = TransformOrigin(pivotX, pivotY); clip = true
-                },
-                contentAlignment = Alignment.Center
-            ) {
-                AnimatedContent(
-                    targetState = dialogKind,
-                    transitionSpec = { fadeIn(spring(dampingRatio = 0.65f, stiffness = 500f)) togetherWith fadeOut(spring(dampingRatio = 0.7f, stiffness = 350f)) },
-                    label = "dialogMode"
-                ) { mode ->
-                    when (mode) {
-                        "add" -> AddContentDialog(
-                            themeColor = themeColor,
-                            onDismiss = { viewModel.hideAddContentDialog() },
-                            onAddText = { viewModel.addTextContent(it) },
-                            onAddImage = { imagePickerLauncher.launch("image/*") },
-                            onAddVideo = { videoPickerLauncher.launch("video/*") },
-                            onAddAudio = { viewModel.switchToRecorder() },
-                            onAddFile = { filePickerLauncher.launch("application/*") }
-                        )
-                        "record" -> AudioRecorderDialogContent(
-                            themeColor = themeColor,
-                            isRecording = isRecording,
-                            recordingSeconds = recordingSeconds,
-                            errorMessage = recorderError,
-                            recordingCompleted = recordingCompleted,
-                            onStartRecording = { viewModel.startRecording() },
-                            onStopRecording = { viewModel.stopRecording() },
-                            onSaveRecording = { viewModel.saveRecording() },
-                            onCancel = { viewModel.cancelRecording() },
-                            onClearError = { viewModel.clearRecorderError() }
-                        )
-                    }
+        ReaderDialogOverlay(
+            animProgress = animProgress.asState(),
+            fabBounds = fabBounds,
+            onDismiss = {
+                when (dialogKind) {
+                    "add" -> viewModel.hideAddContentDialog()
+                    "record" -> if (!isRecording && !recordingCompleted) viewModel.cancelRecording()
+                }
+            }
+        ) {
+            AnimatedContent(
+                targetState = dialogKind,
+                transitionSpec = { fadeIn(spring(dampingRatio = 0.65f, stiffness = 500f)) togetherWith fadeOut(spring(dampingRatio = 0.7f, stiffness = 350f)) },
+                label = "dialogMode"
+            ) { mode ->
+                when (mode) {
+                    "add" -> AddContentDialog(
+                        themeColor = themeColor,
+                        onDismiss = { viewModel.hideAddContentDialog() },
+                        onAddText = { viewModel.addTextContent(it) },
+                        onAddImage = { imagePickerLauncher.launch("image/*") },
+                        onAddVideo = { videoPickerLauncher.launch("video/*") },
+                        onAddAudio = { viewModel.switchToRecorder() },
+                        onAddFile = { filePickerLauncher.launch("application/*") }
+                    )
+                    "record" -> AudioRecorderDialogContent(
+                        themeColor = themeColor,
+                        isRecording = isRecording,
+                        recordingSeconds = recordingSeconds,
+                        errorMessage = recorderError,
+                        recordingCompleted = recordingCompleted,
+                        onStartRecording = { viewModel.startRecording() },
+                        onStopRecording = { viewModel.stopRecording() },
+                        onSaveRecording = { viewModel.saveRecording() },
+                        onCancel = { viewModel.cancelRecording() },
+                        onClearError = { viewModel.clearRecorderError() }
+                    )
                 }
             }
         }

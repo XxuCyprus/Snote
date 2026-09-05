@@ -13,7 +13,10 @@ import com.snote.app.data.model.Notebook
 import com.snote.app.data.repository.DataRepository
 import com.snote.app.data.repository.StudyTimeRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -38,6 +41,10 @@ class ReaderViewModel @Inject constructor(
     private var studyStartTime: Long = 0
     private var accumulatedSeconds: Long = 0
     private var studyJob: Job? = null
+
+    // 独立于 viewModelScope 的作用域：onCleared 时 viewModelScope 已被取消，
+    // 最后一次学习时长结算必须用它才能落盘
+    private val exitScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
     // 主题色：与首页 NotebookAdapter 相同的确定性算法，从 notebookId 推导
     val themeColor: Color = run {
@@ -166,10 +173,13 @@ class ReaderViewModel @Inject constructor(
         try {
             val nbDir = repository.getNotebookDir(notebookId)
             if (!nbDir.exists()) nbDir.mkdirs()
+            // 与导入音频保持一致：存入 notebookId/audio/ 子目录
+            val audioDir = java.io.File(nbDir, "audio")
+            if (!audioDir.exists()) audioDir.mkdirs()
             val timestamp = java.text.SimpleDateFormat("yyyy-MM-dd_HHmmss", java.util.Locale.getDefault()).format(java.util.Date())
             val fileName = "audio_$timestamp.m4a"
-            val file = java.io.File(nbDir, fileName)
-            currentRecordingPath = "${notebookId}/$fileName"
+            val file = java.io.File(audioDir, fileName)
+            currentRecordingPath = "$notebookId/audio/$fileName"
 
             @Suppress("DEPRECATION")
             mediaRecorder = MediaRecorder().apply {
@@ -225,9 +235,7 @@ class ReaderViewModel @Inject constructor(
         // 删除录音文件（录制中取消或录制完成后取消都删除）
         val recordedPath = currentRecordingPath
         if (recordedPath != null) {
-            val dir = repository.getAbsolutePath(recordedPath).parent
-            val name = recordedPath.substringAfter("/")
-            if (dir != null) java.io.File(dir, name).delete()
+            repository.getAbsolutePath(recordedPath).delete()
         }
         currentRecordingPath = null
         _showRecorderDialog.value = false
@@ -303,14 +311,17 @@ class ReaderViewModel @Inject constructor(
 
     override fun onCleared() {
         super.onCleared()
-        stopStudyTimer()
+        studyJob?.cancel()
+        // viewModelScope 已随 onCleared 之前的 clear() 被取消，
+        // 用独立作用域把最后一段学习时间结算落盘
+        exitScope.launch { flushStudyTime() }
     }
 
     private fun startStudyTimer() {
         studyStartTime = System.currentTimeMillis()
         studyJob = viewModelScope.launch {
             while (isActive) {
-                delay(30_000)
+                delay(10_000)
                 flushStudyTime()
             }
         }
@@ -325,14 +336,6 @@ class ReaderViewModel @Inject constructor(
     fun resumeStudyTimer() {
         if (studyJob == null || studyJob?.isActive != true) {
             startStudyTimer()
-        }
-    }
-
-    private fun stopStudyTimer() {
-        studyJob?.cancel()
-        studyJob = null
-        viewModelScope.launch {
-            flushStudyTime()
         }
     }
 

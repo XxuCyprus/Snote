@@ -35,10 +35,16 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.snote.app.data.repository.CountdownRepository
+import com.snote.app.ui.anim.CenterEnterSpec
+import com.snote.app.ui.anim.CenterExitSpec
+import com.snote.app.ui.anim.OverlayEnterSpec
+import com.snote.app.ui.anim.OverlayExitSpec
+import com.snote.app.ui.anim.pressScale
 import com.snote.app.ui.screen.reader.DeleteConfirmOverlay
 import kotlinx.coroutines.flow.first
 import java.time.Instant
 import java.time.ZoneId
+import java.time.ZoneOffset
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -57,8 +63,8 @@ fun CountdownScreen(
     var screenSize by remember { mutableStateOf(IntSize.Zero) }
     val animProgress = remember { Animatable(0f) }
     LaunchedEffect(showAddDialog) {
-        if (showAddDialog) animProgress.animateTo(1f, spring(dampingRatio = 0.6f, stiffness = 450f))
-        else animProgress.animateTo(0f, spring(dampingRatio = 0.7f, stiffness = 350f))
+        if (showAddDialog) animProgress.animateTo(1f, OverlayEnterSpec)
+        else animProgress.animateTo(0f, OverlayExitSpec)
     }
 
     var dialogVisible by remember { mutableStateOf(false) }
@@ -73,8 +79,8 @@ fun CountdownScreen(
     // Edit dialog animation
     val editAnimProgress = remember { Animatable(0f) }
     LaunchedEffect(editItem) {
-        if (editItem != null) editAnimProgress.animateTo(1f, spring(dampingRatio = 0.6f, stiffness = 450f))
-        else editAnimProgress.animateTo(0f, spring(dampingRatio = 0.7f, stiffness = 350f))
+        if (editItem != null) editAnimProgress.animateTo(1f, OverlayEnterSpec)
+        else editAnimProgress.animateTo(0f, OverlayExitSpec)
     }
 
     // 持久化编辑项 — 退出动画期间保持内容可见
@@ -204,10 +210,12 @@ private fun CountdownCard(
     }
     val themeColor = colorGroup[kotlin.math.abs(item.item.title.hashCode()) % colorGroup.size]
 
+    val interactionSource = remember { MutableInteractionSource() }
     Card(
         modifier = Modifier
             .fillMaxWidth()
-            .clickable(indication = null, interactionSource = remember { MutableInteractionSource() }) { onClick() },
+            .pressScale(interactionSource)
+            .clickable(indication = null, interactionSource = interactionSource) { onClick() },
         shape = RoundedCornerShape(16.dp),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
         elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
@@ -246,7 +254,7 @@ private fun AddCountdownDialogContent(
     Surface(
         modifier = Modifier.widthIn(max = 360.dp).padding(24.dp),
         shape = RoundedCornerShape(28.dp),
-        color = Color.White,
+        color = MaterialTheme.colorScheme.surface,
         tonalElevation = 0.dp,
         shadowElevation = 0.dp
     ) {
@@ -290,7 +298,9 @@ private fun AddCountdownDialogContent(
             datePickerState = datePickerState,
             onConfirm = {
                 datePickerState.selectedDateMillis?.let { millis ->
-                    val localDate = Instant.ofEpochMilli(millis).atZone(ZoneId.systemDefault()).toLocalDate()
+                    // DatePicker 内部使用 UTC 语义，确认时也按 UTC 转日期，
+                    // 避免负偏移时区下日期回退一天
+                    val localDate = Instant.ofEpochMilli(millis).atZone(ZoneOffset.UTC).toLocalDate()
                     selectedDateMs = localDate.atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli()
                 }
                 showDatePicker = false
@@ -327,7 +337,7 @@ private fun EditCountdownDialogContent(
     Surface(
         modifier = Modifier.widthIn(max = 360.dp).padding(24.dp),
         shape = RoundedCornerShape(28.dp),
-        color = Color.White,
+        color = MaterialTheme.colorScheme.surface,
         tonalElevation = 0.dp,
         shadowElevation = 0.dp
     ) {
@@ -412,13 +422,13 @@ private fun AnimatedDatePickerOverlay(
 
     // 打开动画
     LaunchedEffect(Unit) {
-        animProgress.animateTo(1f, spring(dampingRatio = 0.5f, stiffness = 400f))
+        animProgress.animateTo(1f, CenterEnterSpec)
     }
 
     // 关闭动画
     LaunchedEffect(isVisible) {
         if (!isVisible) {
-            animProgress.animateTo(0f, spring(dampingRatio = 0.7f, stiffness = 500f))
+            animProgress.animateTo(0f, CenterExitSpec)
             if (shouldConfirm) {
                 onConfirm()
             } else {
@@ -454,7 +464,7 @@ private fun AnimatedDatePickerOverlay(
                 Surface(
                     modifier = Modifier.widthIn(max = 352.dp).heightIn(max = 560.dp),
                     shape = RoundedCornerShape(28.dp),
-                    color = Color.White,
+                    color = MaterialTheme.colorScheme.surface,
                     tonalElevation = 0.dp,
                     shadowElevation = 0.dp
                 ) {
@@ -463,7 +473,7 @@ private fun AnimatedDatePickerOverlay(
                             DatePicker(
                                 state = datePickerState,
                                 colors = DatePickerDefaults.colors(
-                                    containerColor = Color.White,
+                                    containerColor = MaterialTheme.colorScheme.surface,
                                     headlineContentColor = MaterialTheme.colorScheme.primary,
                                     titleContentColor = MaterialTheme.colorScheme.primary,
                                     navigationContentColor = MaterialTheme.colorScheme.primary

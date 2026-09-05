@@ -1,7 +1,11 @@
 package com.snote.app.ui.navigation
 
-import androidx.compose.animation.*
-import androidx.compose.animation.core.tween
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.navigation.NavType
@@ -9,6 +13,8 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
+import com.snote.app.ui.anim.NavFadeSpec
+import com.snote.app.ui.anim.NavSlideSpec
 import com.snote.app.ui.screen.countdown.CountdownScreen
 import com.snote.app.ui.screen.home.HomeScreen
 import com.snote.app.ui.screen.main.MainScreen
@@ -19,28 +25,21 @@ import com.snote.app.ui.screen.stats.FocusStatsScreen
 import com.snote.app.ui.screen.todo.TodoCenterScreen
 import com.snote.app.ui.screen.todo.TodoContentScreen
 
-private const val TRANSITION_DURATION = 350
-private val TRANSITION_EASING = androidx.compose.animation.core.FastOutSlowInEasing
+/**
+ * 全局统一页面转场：弹簧驱动（非线性）、方向感一致。
+ * 前进：新页从右滑入，旧页向左视差淡出；后退：完全镜像。
+ */
+private fun forwardEnterTransition(): EnterTransition = slideInHorizontally(NavSlideSpec) { it } +
+    fadeIn(NavFadeSpec)
 
-private fun forwardEnterTransition() = slideInHorizontally(
-    animationSpec = tween(TRANSITION_DURATION, easing = TRANSITION_EASING),
-    initialOffsetX = { it }
-) + fadeIn(animationSpec = tween(TRANSITION_DURATION, easing = TRANSITION_EASING))
+private fun forwardExitTransition(): ExitTransition = slideOutHorizontally(NavSlideSpec) { -it / 3 } +
+    fadeOut(NavFadeSpec)
 
-private fun forwardExitTransition() = slideOutHorizontally(
-    animationSpec = tween(TRANSITION_DURATION, easing = TRANSITION_EASING),
-    targetOffsetX = { -it / 3 }
-) + fadeOut(animationSpec = tween(TRANSITION_DURATION / 2, easing = TRANSITION_EASING))
+private fun backEnterTransition(): EnterTransition = slideInHorizontally(NavSlideSpec) { -it / 3 } +
+    fadeIn(NavFadeSpec)
 
-private fun backEnterTransition() = slideInHorizontally(
-    animationSpec = tween(TRANSITION_DURATION, easing = TRANSITION_EASING),
-    initialOffsetX = { -it / 3 }
-) + fadeIn(animationSpec = tween(TRANSITION_DURATION, easing = TRANSITION_EASING))
-
-private fun backExitTransition() = slideOutHorizontally(
-    animationSpec = tween(TRANSITION_DURATION, easing = TRANSITION_EASING),
-    targetOffsetX = { it }
-) + fadeOut(animationSpec = tween(TRANSITION_DURATION / 2, easing = TRANSITION_EASING))
+private fun backExitTransition(): ExitTransition = slideOutHorizontally(NavSlideSpec) { it } +
+    fadeOut(NavFadeSpec)
 
 @Composable
 fun SnoteNavGraph() {
