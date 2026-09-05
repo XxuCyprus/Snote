@@ -19,7 +19,7 @@
 - **五种内容类型** — 文字 / 图片 / 视频 / 音频 / 文件（Word、PDF、Excel）
 - **多级章节** — 笔记本 → 章 → 节 → 小节，最多 6 层嵌套
 - **图片涂鸦编辑** — 内置手绘涂鸦、文字标注、裁切旋转，支持撤销与重做
-- **应用内录音** — 麦克风录制音频，内置播放条支持进度拖拽
+- **应用内录音** — 麦克风录制音频，内置播放条实时显示播放进度
 - **文件导入** — 支持 Word、PDF、Excel 导入，通过系统应用打开查看
 - **内容重命名** — 视频、音频、文件支持自定义命名
 - **星标过滤** — 标记重点内容，一键筛选
@@ -131,12 +131,20 @@ Snote/
 │       ├── core/                  # 核心编辑逻辑（涂鸦/贴纸/裁切/动画）
 │       └── view/                  # 自定义 View 组件
 ├── assets/                       # 杂项资源
+├── .github/                      # Issue 模板 / 赞助配置
+├── gradle/                       # Gradle Wrapper
 ├── build.gradle.kts
 ├── gradle.properties
 ├── LICENSE.md
 ├── SECURITY.md
 └── settings.gradle.kts
 ```
+
+---
+
+## 🙏 致谢
+
+- [imaging](https://github.com/minetsh/imaging)（minetsh）— 图片编辑模块（涂鸦 / 文字标注 / 裁切旋转）基于该项目改造，感谢原作者
 
 ---
 

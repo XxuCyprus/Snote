@@ -26,3 +26,7 @@ captures/
 # OS files
 .DS_Store
 Thumbs.db
+
+# 本地工具目录
+.mimosa/
+.workbuddy/
