@@ -13,8 +13,8 @@
 > 一款简约而不简单的学习笔记应用，集笔记管理、待办追踪、专注统计与倒数日于一体。支持文字、图片、视频、音频及文件等多元内容类型，提供章节分级管理与图片涂鸦编辑，以结构化电子书的形式呈现知识体系，为学习者打造沉浸、高效的阅读与记录体验。
 
 <p align="center">
-  <img src="assets/screenshots/01-main.jpg" width="46%" alt="主页仪表盘">
-  <img src="assets/screenshots/03-reader.jpg" width="46%" alt="阅读页">
+  <img src="assets/screenshots/01-main.png" width="38%" alt="主页仪表盘">
+  <img src="assets/screenshots/03-reader.png" width="38%" alt="阅读页">
 </p>
 
 ---
@@ -25,7 +25,7 @@
 
 <table>
 <tr>
-<td width="52%" valign="top">
+<td width="57%" valign="top">
 
 - **五种内容类型** — 文字 / 图片 / 视频 / 音频 / 文件（Word、PDF、Excel）
 - **多级章节** — 笔记本 → 章 → 节 → 小节，最多 6 层嵌套，像装订一本电子书
@@ -35,7 +35,7 @@
 - **星标重点** — 标记章节与内容，一键筛选
 
 </td>
-<td width="48%" align="center"><img src="assets/screenshots/02-notebooks.jpg" width="100%" alt="我的笔记"></td>
+<td width="40%" align="center"><img src="assets/screenshots/02-notebooks.png" width="100%" alt="我的笔记"></td>
 </tr>
 </table>
 
@@ -43,8 +43,8 @@
 
 <table>
 <tr>
-<td width="48%" align="center"><img src="assets/screenshots/04-outline.jpg" width="100%" alt="章节目录抽屉"></td>
-<td width="52%" valign="top">
+<td width="40%" align="center"><img src="assets/screenshots/04-outline.png" width="100%" alt="章节目录抽屉"></td>
+<td width="57%" valign="top">
 
 - **侧滑目录** — 左侧抽屉式多级章节大纲，翻页找节不再滚动
 - **阅读记忆** — 再次打开自动跳转到上次阅读的位置
@@ -54,14 +54,14 @@
 </td>
 </tr>
 <tr>
-<td width="52%" valign="top">
+<td width="57%" valign="top">
 
 - **全文本搜索** — 标题匹配（笔记本名 / 章节名）、内容匹配（文字内容）、文件名匹配（视频 / 音频 / 文件名称）
 - **按类型筛选** — 三类匹配多选过滤，结果带上下文与所在路径
 - **点击即达** — 搜索结果直接跳进对应章节
 
 </td>
-<td width="48%" align="center"><img src="assets/screenshots/05-search.jpg" width="100%" alt="全局搜索"></td>
+<td width="40%" align="center"><img src="assets/screenshots/05-search.png" width="100%" alt="全局搜索"></td>
 </tr>
 </table>
 
@@ -69,19 +69,19 @@
 
 <table>
 <tr>
-<td width="52%" valign="top">
+<td width="57%" valign="top">
 
 - **双区管理** — 未完成 / 已完成分区，复选框完成确认与撤销，数据跨区迁移完整保留
 - **全类型待办** — 与笔记模块一致：文字、图片、视频、音频、文件都能挂上待办
 - **涂鸦不丢** — 与笔记模块相同的图片编辑体验，编辑历史在两个分区间自由切换不丢失
 
 </td>
-<td width="48%" align="center"><img src="assets/screenshots/06-todo-center.jpg" width="100%" alt="待办中心"></td>
+<td width="40%" align="center"><img src="assets/screenshots/06-todo-center.png" width="100%" alt="待办中心"></td>
 </tr>
 </table>
 
 <p align="center">
-  <img src="assets/screenshots/07-todo-content.jpg" width="52%" alt="待办内容">
+  <img src="assets/screenshots/07-todo-content.png" width="40%" alt="待办内容">
 </p>
 <p align="center"><i>一条待办也能挂图片、录音、文件 —— 和笔记一样丰富</i></p>
 
@@ -89,14 +89,14 @@
 
 <table>
 <tr>
-<td width="52%" valign="top">
+<td width="57%" valign="top">
 
 - **自动计时** — 进入阅读页自动开始计时，切到后台自动暂停
 - **扇形图展示** — 当日学习时长按科目可视化，Top3 科目 + 其他分组
 - **日期切换** — 左右翻页查看任意一天的学习统计
 
 </td>
-<td width="48%" align="center"><img src="assets/screenshots/08-stats.jpg" width="100%" alt="专注统计"></td>
+<td width="40%" align="center"><img src="assets/screenshots/08-stats.png" width="100%" alt="专注统计"></td>
 </tr>
 </table>
 
@@ -104,8 +104,8 @@
 
 <table>
 <tr>
-<td width="48%" align="center"><img src="assets/screenshots/09-countdown.jpg" width="100%" alt="倒数日"></td>
-<td width="52%" valign="top">
+<td width="40%" align="center"><img src="assets/screenshots/09-countdown.png" width="100%" alt="倒数日"></td>
+<td width="57%" valign="top">
 
 - **两列网格** — 倒计时卡片一目了然
 - **动态配色** — 数字颜色按剩余天数自动变化，紧急程度一眼可见
@@ -120,7 +120,7 @@
 
 <table>
 <tr>
-<td width="52%" valign="top">
+<td width="57%" valign="top">
 
 - **全局统一动效** — 页面转场、弹窗、按压反馈全部采用一致的弹簧（非线性）动画：弹窗从触发的按钮放大进入，页面切换带方向感视差，点击处处有回弹
 - **三套主题配色** — 清砚静蓝 / 书卷桃粉 / 笺页雾紫，设置页随时切换、即时生效，完整适配深色模式
@@ -128,7 +128,7 @@
 - **权限门控** — 未授予文件权限时显示引导页
 
 </td>
-<td width="48%" align="center"><img src="assets/screenshots/10-settings.jpg" width="100%" alt="设置"></td>
+<td width="40%" align="center"><img src="assets/screenshots/10-settings.png" width="100%" alt="设置"></td>
 </tr>
 </table>
 
