@@ -24,8 +24,8 @@ android {
         // API 26-29 无法授予该权限、无法保证数据落盘，因此最低支持到 Android 11
         minSdk = 30
         targetSdk = 34
-        versionCode = 21
-        versionName = "5.2.1"
+        versionCode = 22
+        versionName = "5.2.2"
     }
 
     signingConfigs {

@@ -3,6 +3,8 @@ package com.snote.app.ui.screen.home
 import android.content.Context
 import android.content.Intent
 import android.os.Environment
+import android.os.Handler
+import android.os.Looper
 import android.provider.Settings
 import androidx.compose.animation.*
 import androidx.compose.animation.core.*
@@ -85,19 +87,46 @@ fun HomeScreen(
         if (deleteTarget != null) heldTitle = deleteTarget?.title ?: ""
     }
 
-    // 监听 ON_RESUME，权限变更后自动重新加载数据
+    val prefs = remember { context.getSharedPreferences("snote_scroll", Context.MODE_PRIVATE) }
+
+    // 滚动位置保存策略（原来的写法是每滚动一帧就写一次偏好文件，一次快速滑动=几十次落盘排队）：
+    //  1. 滚动中每至多半秒节流落盘一次 —— 即使进程被直接强杀，恢复位置最多落后半秒的滑动距离；
+    //  2. 半秒内的滚动事件走 150ms 防抖，覆盖"没来得及停稳就离开页面"的尾巴；
+    //  3. 滚动停稳（IDLE）立即保存一次；
+    //  4. 退到后台（ON_PAUSE）补一次。恢复位置的行为与原来完全一致。
+    //  注意：离开页面时不撤销挂起的防抖任务，它是一次性的，读的是已脱离布局的旧视图，无副作用。
+    val scrollSaveHandler = remember { Handler(Looper.getMainLooper()) }
+    val scrollSaveRunnable = remember(prefs) {
+        object : Runnable {
+            // 上次真正落盘的时间戳，供滚动中节流判断（放在 Runnable 身上避免触发重组）
+            var lastSaveAtMillis = 0L
+            override fun run() {
+                val rv = homeRecyclerView ?: return
+                if (isRestoringScroll) return
+                val lm = rv.layoutManager as? LinearLayoutManager ?: return
+                val pos = lm.findFirstVisibleItemPosition()
+                val offset = lm.findViewByPosition(pos)?.top ?: 0
+                if (pos > 0 || offset < -10) {
+                    prefs.edit().putInt("scroll_pos", pos).putInt("scroll_off", -offset).apply()
+                }
+                lastSaveAtMillis = System.currentTimeMillis()
+            }
+        }
+    }
+
+    // 监听 ON_RESUME，权限变更后自动重新加载数据；退到后台时保存滚动位置
     val lifecycleOwner = LocalLifecycleOwner.current
     DisposableEffect(lifecycleOwner) {
         val observer = LifecycleEventObserver { _, event ->
-            if (event == Lifecycle.Event.ON_RESUME) {
-                viewModel.onAppResume()
+            when (event) {
+                Lifecycle.Event.ON_RESUME -> viewModel.onAppResume()
+                Lifecycle.Event.ON_PAUSE -> scrollSaveHandler.post(scrollSaveRunnable)
+                else -> {}
             }
         }
         lifecycleOwner.lifecycle.addObserver(observer)
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
-
-    val prefs = remember { context.getSharedPreferences("snote_scroll", Context.MODE_PRIVATE) }
 
     // 统一动画进度：0f=关闭, 1f=对话框完全打开
     val animProgress = remember { Animatable(0f) }
@@ -247,15 +276,21 @@ fun HomeScreen(
                         itemAnimator = null
                         adapter = notebookAdapter
                         setPadding(px8, px8, px8, px88)
-                        // 实时保存滚动位置
+                        // 滚动中：距上次落盘≥半秒就立即保存，否则走防抖尾巴；停稳（IDLE）立即保存
                         addOnScrollListener(object : RecyclerView.OnScrollListener() {
                             override fun onScrolled(rv: RecyclerView, dx: Int, dy: Int) {
-                                if (isRestoringScroll) return
-                                val lm = rv.layoutManager as LinearLayoutManager
-                                val pos = lm.findFirstVisibleItemPosition()
-                                val offset = lm.findViewByPosition(pos)?.top ?: 0
-                                if (pos > 0 || offset < -10) {
-                                    prefs.edit().putInt("scroll_pos", pos).putInt("scroll_off", -offset).apply()
+                                scrollSaveHandler.removeCallbacks(scrollSaveRunnable)
+                                if (System.currentTimeMillis() - scrollSaveRunnable.lastSaveAtMillis >= 500) {
+                                    scrollSaveHandler.post(scrollSaveRunnable)
+                                } else {
+                                    scrollSaveHandler.postDelayed(scrollSaveRunnable, 150)
+                                }
+                            }
+
+                            override fun onScrollStateChanged(rv: RecyclerView, newState: Int) {
+                                if (newState == RecyclerView.SCROLL_STATE_IDLE) {
+                                    scrollSaveHandler.removeCallbacks(scrollSaveRunnable)
+                                    scrollSaveHandler.post(scrollSaveRunnable)
                                 }
                             }
                         })

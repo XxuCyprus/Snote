@@ -33,6 +33,12 @@ class TodoRepository @Inject constructor(
     private val dataDir: File get() = appDataManager.dataDir
     private val todoFile: File get() = File(dataDir, "snote_todos.json")
 
+    // 文件指纹：上一次加载时的修改时间+大小。文件没变就直接沿用内存数据，
+    // 避免每个页面回到前台都完整解析一遍 JSON（页面切换卡顿的数据层来源之一）。
+    // App 自己的保存总会更新指纹；文件不存在时不跳过（保证"删文件夹 = 删数据"即时生效）。
+    private var lastLoadedMtime = -1L
+    private var lastLoadedLength = -1L
+
     // 注意：不做启动时阻塞加载（runBlocking 会卡主线程），
     // 所有读取方（Main/TodoCenter/TodoContent ViewModel）在协程里显式调用 loadTodos()
 
@@ -52,15 +58,23 @@ class TodoRepository @Inject constructor(
     suspend fun loadTodos() = withContext(Dispatchers.IO) {
         mutex.withLock {
             ensureDataDir()
-            board = if (todoFile.exists()) {
-                try {
-                    val type = object : TypeToken<TodoBoard>() {}.type
-                    gson.fromJson<TodoBoard>(todoFile.readText(), type) ?: TodoBoard()
-                } catch (_: Exception) {
+            val exists = todoFile.exists()
+            val mtime = if (exists) todoFile.lastModified() else -1L
+            val length = if (exists) todoFile.length() else -1L
+            val unchanged = exists && mtime == lastLoadedMtime && length == lastLoadedLength
+            if (!unchanged) {
+                board = if (exists) {
+                    try {
+                        val type = object : TypeToken<TodoBoard>() {}.type
+                        gson.fromJson<TodoBoard>(todoFile.readText(), type) ?: TodoBoard()
+                    } catch (_: Exception) {
+                        TodoBoard()
+                    }
+                } else {
                     TodoBoard()
                 }
-            } else {
-                TodoBoard()
+                lastLoadedMtime = mtime
+                lastLoadedLength = length
             }
             // 启动时清理孤儿文件（旧编辑版、伴生文件等），本会话内不再重复执行
             if (!hasCleanedOrphansThisSession) {
@@ -118,7 +132,11 @@ class TodoRepository @Inject constructor(
     private suspend fun saveLocked() {
         try {
             ensureDataDir()
-            if (!jsonStorage.writeTextAtomic(todoFile, gson.toJson(board))) {
+            if (jsonStorage.writeTextAtomic(todoFile, gson.toJson(board))) {
+                // 写入成功后把指纹刷新为刚落盘的状态，下一次加载无需重新解析
+                lastLoadedMtime = todoFile.lastModified()
+                lastLoadedLength = todoFile.length()
+            } else {
                 Log.e("TodoRepo", "保存失败")
             }
         } catch (e: Exception) {
@@ -258,13 +276,17 @@ class TodoRepository @Inject constructor(
             saveLocked()
         }
 
-        // 清理旧文件：原图保留（供再次编辑），编辑版及其伴生文件删除
+        // 清理旧文件。注意：旧编辑版文件此刻不能立即删！界面上那张卡片可能
+        // 还绑定着旧路径（刷新晚一拍），立即删除会让"再点编辑"拿到已删除的
+        // 文件，编辑器瞬间闪退（表现为按钮像坏的）。旧文件已不被 JSON 引用，
+        // 统一交给启动时的 cleanOrphanFiles 回收。
         val oldPath = oldItem?.content
         if (oldPath != null && oldPath != newPath) {
             val oldFile = File(dataDir, oldPath)
             val isOriginal = !oldFile.name.startsWith("edited_")
             if (!isOriginal) {
-                fileManager.deleteFile(dataDir, oldPath)
+                File(dataDir, "$oldPath.strokes").let { if (it.exists()) it.delete() }
+                File(dataDir, "$oldPath.base").let { if (it.exists()) it.delete() }
             } else {
                 File(dataDir, "$oldPath.strokes").let { if (it.exists()) it.delete() }
                 File(dataDir, "$oldPath.base").let { if (it.exists()) it.delete() }

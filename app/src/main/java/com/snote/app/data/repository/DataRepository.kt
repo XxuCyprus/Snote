@@ -30,19 +30,40 @@ class DataRepository @Inject constructor(
     // 保护 data 变量的并发访问：所有读改写操作必须在锁内完成
     private val dataMutex = Mutex()
 
+    // 文件指纹：上一次加载时的修改时间+大小。文件没变就直接沿用内存数据，
+    // 避免每次进出页面都完整解析一遍 JSON（这是页面切换卡顿的主要数据层来源）。
+    // App 自己的保存总会更新指纹，外部修改/删除文件夹依然能即时感知。
+    private var lastLoadedMtime = -1L
+    private var lastLoadedLength = -1L
+
     fun hasFullStorageAccess(): Boolean = appDataManager.hasFullStorageAccess()
 
     /**
      * 与磁盘同步（内存数据以磁盘为唯一事实来源）。
-     * 每次调用都重新从磁盘加载：
-     *  - 文件存在 → 加载文件内容
+     *  - 文件存在且指纹没变 → 直接沿用内存数据，跳过解析
+     *  - 文件存在且指纹变了（外部修改）→ 重新加载
      *  - 文件不存在（用户在外部删除了 Documents/Snote/）→ 内存数据清空
      * 在 Home 页每次回到前台时调用，保证"删文件夹 = 删数据"。
      */
     suspend fun initializeDataDir() = withContext(Dispatchers.IO) {
         dataMutex.withLock {
             if (!dataDir.exists()) dataDir.mkdirs()
+            val dataFile = File(dataDir, dataFileName)
+            if (!dataFile.exists()) {
+                if (lastLoadedMtime != -1L || data.notebooks.isNotEmpty()) {
+                    Log.d(TAG, "数据文件不存在，内存数据清空")
+                }
+                data = SnoteData()
+                lastLoadedMtime = -1L
+                lastLoadedLength = -1L
+                return@withLock
+            }
+            val mtime = dataFile.lastModified()
+            val length = dataFile.length()
+            if (mtime == lastLoadedMtime && length == lastLoadedLength) return@withLock
             data = jsonStorage.loadData(dataDir, dataFileName)
+            lastLoadedMtime = mtime
+            lastLoadedLength = length
             Log.d(TAG, "数据目录: ${dataDir.absolutePath}, 笔记本数: ${data.notebooks.size}")
         }
     }
@@ -243,7 +264,12 @@ class DataRepository @Inject constructor(
 
     /** 保存数据到文件（调用方必须已持有 dataMutex） */
     private suspend fun saveLocked() = withContext(Dispatchers.IO) {
-        if (!jsonStorage.saveData(dataDir, data, dataFileName)) {
+        if (jsonStorage.saveData(dataDir, data, dataFileName)) {
+            // 写入成功后把指纹刷新为刚落盘的状态，下一次加载无需重新解析
+            val f = File(dataDir, dataFileName)
+            lastLoadedMtime = f.lastModified()
+            lastLoadedLength = f.length()
+        } else {
             Log.e(TAG, "保存失败！数据可能丢失")
         }
     }

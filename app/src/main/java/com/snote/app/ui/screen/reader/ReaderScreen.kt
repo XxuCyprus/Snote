@@ -69,6 +69,9 @@ import kotlinx.coroutines.flow.first
 import androidx.hilt.navigation.compose.hiltViewModel
 import coil.compose.AsyncImage
 import coil.request.ImageRequest
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.launch
 import com.snote.app.data.model.Chapter
 import com.snote.app.data.model.ContentItem
 import com.snote.app.data.model.ContentType
@@ -107,6 +110,7 @@ fun ReaderScreen(
 
     val context = LocalContext.current
     val listState = rememberLazyListState()
+    val coroutineScope = rememberCoroutineScope()
 
     // 监听前台/后台切换，暂停/恢复学习计时；回前台时与磁盘静默同步
     val lifecycleOwner = LocalLifecycleOwner.current
@@ -435,6 +439,11 @@ fun ReaderScreen(
                         onImageClick = { path -> fullscreenImagePath = path },
                         onVideoClick = { path -> videoTargetPath = path },
                         onImageEdit = { path, itemId ->
+                            // 实时从最新数据取当前路径：即使卡片绑定的还是旧条目，
+                            // 也能打开最新版本的图片（自愈，避免拿到已被清理的旧文件）
+                            val freshContent = currentChapter?.items?.find { it.id == itemId }?.content
+                            val livePath = if (freshContent != null) viewModel.getAbsolutePath(freshContent) else path
+                            val path = livePath
                             val parentDir = File(path).parentFile
                             val saveFile = File(parentDir, "edited_${UUID.randomUUID()}.jpg")
                             pendingEditSavePath = saveFile.absolutePath
@@ -466,12 +475,17 @@ fun ReaderScreen(
                             imageEditLauncher.launch(intent)
                         },
                         onSaveToGallery = { path ->
-                            val file = File(path)
-                            if (file.exists()) {
-                                val bmp = BitmapFactory.decodeFile(path)
-                                if (bmp != null) {
-                                    saveBitmapToGallery(context, bmp)
-                                    bmp.recycle()
+                            // 大图解码+JPEG压缩耗时明显，放后台线程，避免点保存时界面顿一下。
+                            // NonCancellable：保存一旦发起就必须完成——否则点完保存立刻退出
+                            // 本页时协程被取消，相册里会少一张图（旧同步代码不存在这个问题）
+                            coroutineScope.launch(Dispatchers.IO + NonCancellable) {
+                                val file = File(path)
+                                if (file.exists()) {
+                                    val bmp = BitmapFactory.decodeFile(path)
+                                    if (bmp != null) {
+                                        saveBitmapToGallery(context, bmp)
+                                        bmp.recycle()
+                                    }
                                 }
                             }
                         },
@@ -1264,12 +1278,13 @@ fun FullscreenImageDialog(
                 contentDescription = "全屏查看",
                 modifier = Modifier
                     .fillMaxSize()
-                    .graphicsLayer(
-                        scaleX = scale,
-                        scaleY = scale,
-                        translationX = offsetX,
+                    .graphicsLayer {
+                        // lambda 版：捏合缩放/拖动时只更新图层属性重绘，不触发整棵树重组
+                        scaleX = scale
+                        scaleY = scale
+                        translationX = offsetX
                         translationY = offsetY
-                    )
+                    }
                     .clip(RoundedCornerShape(0.dp)),
                 contentScale = ContentScale.Fit
             )

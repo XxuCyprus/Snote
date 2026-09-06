@@ -160,7 +160,9 @@ class TodoContentViewModel @Inject constructor(
         }
         currentRecordingPath = null
         _showRecorderDialog.value = false
-    }    fun saveRecording() {
+    }
+
+    fun saveRecording() {
         val path = currentRecordingPath ?: return
         viewModelScope.launch {
             val item = ContentItem(type = ContentType.AUDIO, content = path, order = _items.value.size)

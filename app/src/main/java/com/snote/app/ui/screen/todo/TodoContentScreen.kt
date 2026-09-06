@@ -65,7 +65,10 @@ import com.snote.app.ui.screen.reader.EditTextDialogContent
 import com.snote.app.ui.screen.reader.ReaderDialogOverlay
 import java.io.File
 import java.util.UUID
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import me.minetsh.imaging.IMGEditActivity
 import com.snote.app.ui.screen.reader.FullscreenImageDialog
 
@@ -89,6 +92,7 @@ fun TodoContentScreen(
     val isCompleted = sectionId == "finished"
     val themeColor = if (isCompleted) Color(0xFF2E7D32) else Color(0xFFFF6B35)
     val context = LocalContext.current
+    val coroutineScope = rememberCoroutineScope()
 
     // 回到前台时与磁盘重新同步（后台期间文件夹/数据可能被外部修改或删除）
     val contentLifecycleOwner = LocalLifecycleOwner.current
@@ -300,6 +304,11 @@ fun TodoContentScreen(
                         onImageClick = { path -> fullscreenImagePath = path },
                         onVideoClick = { path -> videoTargetPath = path },
                         onImageEdit = { path, itemId ->
+                            // 实时从最新数据取当前路径：即使卡片绑定的还是旧条目，
+                            // 也能打开最新版本的图片（自愈，避免拿到已被清理的旧文件）
+                            val freshContent = viewModel.items.value.find { it.id == itemId }?.content
+                            val livePath = if (freshContent != null) viewModel.getAbsolutePath(freshContent) else path
+                            val path = livePath
                             val parentDir = File(path).parentFile
                             val saveFile = File(parentDir, "edited_${UUID.randomUUID()}.jpg")
                             pendingEditSavePath = saveFile.absolutePath
@@ -330,8 +339,13 @@ fun TodoContentScreen(
                             imageEditLauncher.launch(intent)
                         },
                         onSaveToGallery = { path ->
-                            val bmp = BitmapFactory.decodeFile(path)
-                            if (bmp != null) { saveBitmapToGallery(context, bmp); bmp.recycle() }
+                            // 大图解码+JPEG压缩耗时明显，放后台线程，避免点保存时界面顿一下。
+                            // NonCancellable：保存一旦发起就必须完成——否则点完保存立刻退出
+                            // 本页时协程被取消，相册里会少一张图（旧同步代码不存在这个问题）
+                            coroutineScope.launch(Dispatchers.IO + NonCancellable) {
+                                val bmp = BitmapFactory.decodeFile(path)
+                                if (bmp != null) { saveBitmapToGallery(context, bmp); bmp.recycle() }
+                            }
                         },
                         onFileClick = { path -> fileTargetPath = path },
                         onRenameContent = { _, itemId ->
@@ -531,6 +545,8 @@ fun TodoContentScreen(
 }
 
 private fun saveBitmapToGallery(context: android.content.Context, bmp: Bitmap) {
+    // 调用方在后台线程执行（大图解码/压缩），Toast 必须回到主线程弹
+    val toMain = android.os.Handler(android.os.Looper.getMainLooper())
     try {
         val values = android.content.ContentValues().apply {
             put(android.provider.MediaStore.Images.Media.DISPLAY_NAME, "snote_${UUID.randomUUID()}.jpg")
@@ -539,11 +555,11 @@ private fun saveBitmapToGallery(context: android.content.Context, bmp: Bitmap) {
         val uri = context.contentResolver.insert(android.provider.MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values)
         if (uri != null) {
             context.contentResolver.openOutputStream(uri)?.use { out -> bmp.compress(Bitmap.CompressFormat.JPEG, 95, out) }
-            android.widget.Toast.makeText(context, "已保存到相册", android.widget.Toast.LENGTH_SHORT).show()
+            toMain.post { android.widget.Toast.makeText(context, "已保存到相册", android.widget.Toast.LENGTH_SHORT).show() }
         } else {
-            android.widget.Toast.makeText(context, "保存失败", android.widget.Toast.LENGTH_SHORT).show()
+            toMain.post { android.widget.Toast.makeText(context, "保存失败", android.widget.Toast.LENGTH_SHORT).show() }
         }
     } catch (e: Exception) {
-        android.widget.Toast.makeText(context, "保存失败: ${e.message}", android.widget.Toast.LENGTH_SHORT).show()
+        toMain.post { android.widget.Toast.makeText(context, "保存失败: ${e.message}", android.widget.Toast.LENGTH_SHORT).show() }
     }
 }
